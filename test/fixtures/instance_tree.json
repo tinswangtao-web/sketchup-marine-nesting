@@ -1,0 +1,73 @@
+{
+  "model_guid": "MODEL-GUID-001",
+  "selection": [
+    {
+      "persistent_id": 12,
+      "name": "Root cabinet",
+      "transform": [1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      "faces": [{"hidden": false}],
+      "children": [
+        {
+          "persistent_id": 31,
+          "name": "Side panel",
+          "transform": [1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1, 0, 0, 0, 0, 1],
+          "faces": [{"hidden": false}],
+          "children": []
+        },
+        {
+          "persistent_id": 44,
+          "name": "Repeated shelf definition",
+          "transform": [1, 0, 0, 100, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          "faces": [],
+          "children": [
+            {
+              "persistent_id": 8,
+              "name": "Shelf instance A",
+              "definition_guid": "SHARED-SHELF",
+              "transform": [1, 0, 0, 0, 0, 1, 0, 20, 0, 0, 1, 0, 0, 0, 0, 1],
+              "faces": [{"hidden": false}],
+              "children": []
+            },
+            {
+              "persistent_id": 9,
+              "name": "Shelf instance B",
+              "definition_guid": "SHARED-SHELF",
+              "transform": [1, 0, 0, 50, 0, 1, 0, 20, 0, 0, 1, 0, 0, 0, 0, 1],
+              "faces": [{"hidden": false}],
+              "children": []
+            }
+          ]
+        },
+        {
+          "persistent_id": 60,
+          "name": "Construction only",
+          "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          "faces": [{"hidden": true}],
+          "children": []
+        },
+        {
+          "persistent_id": 70,
+          "name": "Empty container",
+          "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          "faces": [],
+          "children": []
+        },
+        {
+          "persistent_id": 80,
+          "name": "Parent with loose geometry and child",
+          "transform": [1, 0, 0, 0, 0, 1, 0, 100, 0, 0, 1, 0, 0, 0, 0, 1],
+          "faces": [{"hidden": false}],
+          "children": [
+            {
+              "persistent_id": 81,
+              "name": "Lowest child panel",
+              "transform": [1, 0, 0, 25, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+              "faces": [{"hidden": false}],
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
