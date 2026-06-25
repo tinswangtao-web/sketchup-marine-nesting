@@ -1,0 +1,12 @@
+{
+  "name": "marine-plywood-nesting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/js/**/*.test.js",
+    "build": "node scripts/build_js.mjs"
+  },
+  "dependencies": {
+    "clipper-lib": "6.4.2"
+  }
+}
