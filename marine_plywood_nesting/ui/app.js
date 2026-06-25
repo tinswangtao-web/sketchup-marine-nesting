@@ -36,6 +36,56 @@ export function createApp({ sketchup = globalThis.sketchup, engine = defaultEngi
   };
 }
 
+export function createDialogState() {
+  let mode = 'idle';
+  let activeJobId = null;
+  let preview = null;
+  let exportReady = false;
+
+  return {
+    mode: () => mode,
+    quickEnabled: () => mode === 'ready' || mode === 'nested' || mode === 'previewed',
+    fineEnabled: () => mode === 'ready' || mode === 'nested' || mode === 'previewed',
+    exportEnabled: () => mode === 'previewed' && exportReady,
+    lastPreview: () => preview,
+
+    analysisReady() {
+      mode = 'ready';
+      activeJobId = null;
+      exportReady = false;
+    },
+
+    analysisBlocked() {
+      mode = 'analysis_blocked';
+      activeJobId = null;
+      exportReady = false;
+    },
+
+    nestingStarted(jobId) {
+      mode = 'nesting';
+      activeJobId = jobId;
+      exportReady = false;
+    },
+
+    nestingComplete(result) {
+      if (result.jobId !== activeJobId) return;
+      mode = 'nested';
+      activeJobId = null;
+      exportReady = false;
+    },
+
+    previewBuilt(payload) {
+      mode = 'previewed';
+      preview = payload;
+      exportReady = true;
+    },
+
+    cutterChanged() {
+      exportReady = false;
+    }
+  };
+}
+
 const defaultEngine = {
   async start(request, callbacks) {
     const result = nest(request, { onProgress: callbacks.progress });

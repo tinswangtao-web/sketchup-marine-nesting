@@ -1,0 +1,152 @@
+require_relative '../test_helper'
+require_relative '../../marine_plywood_nesting/controller'
+require_relative '../../marine_plywood_nesting/command'
+
+class ControllerTest < Minitest::Test
+  FakeJob = Struct.new(:parts, :issues, keyword_init: true)
+  FakeIssue = Struct.new(:severity, :code, keyword_init: true)
+
+  class Analyzer
+    attr_reader :calls
+    attr_accessor :job
+
+    def initialize(job)
+      @job = job
+      @calls = []
+    end
+
+    def call(selection, config)
+      calls << [selection, config]
+      job
+    end
+  end
+
+  class Bridge
+    attr_reader :started, :cancelled
+
+    def initialize
+      @started = []
+      @cancelled = []
+    end
+
+    def start(job_id, request)
+      @started << [job_id, request]
+    end
+
+    def cancel
+      @cancelled << true
+    end
+  end
+
+  class Previewer
+    attr_reader :jobs
+
+    def initialize(fail: false)
+      @fail = fail
+      @jobs = []
+    end
+
+    def build(job)
+      raise 'preview failed' if @fail
+
+      jobs << job
+      :preview
+    end
+  end
+
+  def test_empty_selection_blocks_analysis
+    controller = controller_with(job: FakeJob.new(parts: [], issues: []))
+
+    report = controller.analyze([], config)
+
+    assert_equal :analysis_blocked, controller.state
+    assert_equal :empty_selection, report.issues.first.code
+  end
+
+  def test_successful_analysis_and_config_change_state
+    analyzer = Analyzer.new(FakeJob.new(parts: [part], issues: []))
+    controller = controller_with(analyzer: analyzer)
+
+    report = controller.analyze([:root], config)
+
+    assert_equal :ready, controller.state
+    assert_equal 1, report.parts.length
+
+    controller.config_changed(config.with(sheet_width: 2000))
+    assert_equal :idle, controller.state
+    assert_nil controller.analysis_job
+  end
+
+  def test_analysis_accumulates_blocking_issues
+    issues = [
+      FakeIssue.new(severity: :blocking, code: :unmatched_thickness),
+      FakeIssue.new(severity: :blocking, code: :double_sided_pocket)
+    ]
+    controller = controller_with(job: FakeJob.new(parts: [], issues: issues))
+
+    report = controller.analyze([:root], config)
+
+    assert_equal :analysis_blocked, controller.state
+    assert_equal [:unmatched_thickness, :double_sided_pocket], report.issues.map(&:code)
+  end
+
+  def test_nesting_dispatch_cancel_stale_result_preview_and_export_guard
+    bridge = Bridge.new
+    previewer = Previewer.new
+    controller = controller_with(bridge: bridge, previewer: previewer, job: FakeJob.new(parts: [part], issues: []))
+    controller.analyze([:root], config)
+
+    job_id = controller.start_nesting(:fast)
+    assert_equal :nesting, controller.state
+    assert_equal :fast, bridge.started.first.last[:mode]
+    refute controller.export_enabled?
+
+    controller.nesting_complete('stale', placements: [])
+    assert_equal :nesting, controller.state
+
+    controller.cancel_nesting
+    assert_equal [true], bridge.cancelled
+    assert_equal :ready, controller.state
+
+    job_id = controller.start_nesting(:fine)
+    controller.nesting_complete(job_id, placements: [{ part_id: 'P1' }])
+    assert_equal :nested, controller.state
+
+    controller.build_preview
+    assert_equal :previewed, controller.state
+    assert controller.export_enabled?
+
+    controller.start_nesting(:fast)
+    assert_equal :nesting, controller.state
+    assert_equal :preview, controller.last_valid_preview
+  end
+
+  def test_command_installs_once_and_reuses_controller_per_model
+    model = Object.new
+    command = MarinePlywoodNesting::Command
+    command.reset_for_test
+    command.install
+    command.install
+
+    assert_equal 1, command.install_count
+    assert_same command.controller_for(model), command.controller_for(model)
+  end
+
+  private
+
+  def controller_with(job: nil, analyzer: nil, bridge: Bridge.new, previewer: Previewer.new)
+    MarinePlywoodNesting::Controller.new(
+      analyzer: analyzer || Analyzer.new(job),
+      bridge: bridge,
+      previewer: previewer
+    )
+  end
+
+  def config
+    MarinePlywoodNesting::Config.default
+  end
+
+  def part
+    MarinePlywoodNesting::Model::Part.new(id: 'P1', thickness: 18, outer: [[0, 0], [10, 0], [10, 10], [0, 10]])
+  end
+end
