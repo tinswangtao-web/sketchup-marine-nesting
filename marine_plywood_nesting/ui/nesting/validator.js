@@ -40,7 +40,8 @@ export function validateResult(request, result) {
       continue;
     }
     if (placement.mirrored) issues.push(issue('mirroring_not_allowed', `Mirroring is not allowed for ${placement.partId}`));
-    const sheet = request.sheets[placement.sheetIndex];
+    const resultSheet = (result.sheets || [])[placement.sheetIndex];
+    const sheet = hasSheetGeometry(resultSheet) ? resultSheet : request.sheets[placement.sheetIndex];
     if (!sheet) {
       issues.push(issue('unknown_sheet', `Unknown sheet ${placement.sheetIndex}`));
       continue;
@@ -87,4 +88,11 @@ function assertFiniteNumber(value, label) {
 
 function issue(code, message) {
   return { code, message };
+}
+
+function hasSheetGeometry(sheet) {
+  return sheet &&
+    typeof sheet.width === 'number' &&
+    typeof sheet.height === 'number' &&
+    typeof sheet.margin === 'number';
 }
