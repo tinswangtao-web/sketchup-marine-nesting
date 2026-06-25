@@ -1,0 +1,12 @@
+{
+  "id": "P004",
+  "name": "Noisy pockets",
+  "thickness": 18,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0.001, -0.001], [100, 0.001], [100.001, 50], [0, 50]], "through": false}
+  ],
+  "pockets": [
+    {"depth": 6.01, "bottom": "parallel_planar", "side": "a", "points": [[10, 10], [30, 10], [30, 20], [10, 20]]},
+    {"depth": 6.03, "bottom": "parallel_planar", "side": "a", "points": [[40, 10], [60, 10], [60, 20], [40, 20]]}
+  ]
+}

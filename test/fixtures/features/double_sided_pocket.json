@@ -1,0 +1,12 @@
+{
+  "id": "P005",
+  "name": "Double sided",
+  "thickness": 18,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0, 0], [100, 0], [100, 50], [0, 50]], "through": false}
+  ],
+  "pockets": [
+    {"depth": 4, "bottom": "parallel_planar", "side": "a", "points": [[10, 10], [30, 10], [30, 20], [10, 20]]},
+    {"depth": 4, "bottom": "parallel_planar", "side": "b", "points": [[40, 10], [60, 10], [60, 20], [40, 20]]}
+  ]
+}

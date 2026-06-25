@@ -13,6 +13,25 @@ module MarinePlywoodNesting
         freeze
       end
 
+      def closed?
+        true
+      end
+
+      def winding
+        signed_area.positive? ? :counter_clockwise : :clockwise
+      end
+
+      def reversed
+        self.class.new(points.reverse)
+      end
+
+      def signed_area
+        points.each_with_index.sum do |(x1, y1), index|
+          x2, y2 = points[(index + 1) % points.length]
+          (x1 * y2) - (x2 * y1)
+        end * 0.5
+      end
+
       private
 
       def normalize_point(point)
@@ -41,6 +60,10 @@ module MarinePlywoodNesting
       rescue TypeError
         raise ArgumentError, 'pocket depth must be numeric'
       end
+
+      def kind
+        :pocket
+      end
     end
 
     class Part
@@ -61,6 +84,10 @@ module MarinePlywoodNesting
         freeze
       rescue TypeError
         raise ArgumentError, 'thickness must be numeric'
+      end
+
+      def features
+        pockets
       end
 
       private

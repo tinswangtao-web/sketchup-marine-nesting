@@ -1,0 +1,10 @@
+{
+  "id": "P007",
+  "name": "Disconnected",
+  "thickness": 18,
+  "disconnected": true,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0, 0], [100, 0], [100, 50], [0, 50]], "through": false}
+  ],
+  "pockets": []
+}

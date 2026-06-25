@@ -1,0 +1,9 @@
+{
+  "id": "P001",
+  "name": "Rectangular panel",
+  "thickness": 18,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0, 0], [100, 0], [100, 50], [0, 50]], "through": false}
+  ],
+  "pockets": []
+}

@@ -1,0 +1,11 @@
+{
+  "id": "P002",
+  "name": "Concave panel",
+  "thickness": 18,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0, 0], [120, 0], [120, 40], [70, 40], [70, 80], [0, 80]], "through": false},
+    {"kind": "inner", "points": [[20, 20], [35, 20], [35, 35], [20, 35]], "through": true},
+    {"kind": "inner", "points": [[80, 10], [110, 10], [110, 22], [80, 22]], "through": true}
+  ],
+  "pockets": []
+}

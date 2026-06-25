@@ -1,0 +1,12 @@
+{
+  "id": "P003",
+  "name": "Stepped recess",
+  "thickness": 18,
+  "a_face_loops": [
+    {"kind": "outer", "points": [[0, 0], [100, 0], [100, 80], [0, 80]], "through": false}
+  ],
+  "pockets": [
+    {"depth": 6, "bottom": "parallel_planar", "side": "a", "points": [[20, 20], [80, 20], [80, 60], [20, 60]]},
+    {"depth": 9, "bottom": "parallel_planar", "side": "a", "points": [[35, 30], [65, 30], [65, 50], [35, 50]]}
+  ]
+}
