@@ -1,0 +1,91 @@
+require_relative '../test_helper'
+require_relative '../../marine_plywood_nesting/sketchup/preview_builder'
+require_relative '../../marine_plywood_nesting/sketchup/operation'
+
+class PreviewBuilderTest < Minitest::Test
+  FakeModel = Struct.new(:operations, :groups, :source_snapshot, keyword_init: true) do
+    def start_operation(name, disable_ui)
+      operations << [:start, name, disable_ui]
+    end
+
+    def commit_operation
+      operations << [:commit]
+    end
+
+    def abort_operation
+      operations << [:abort]
+    end
+  end
+
+  def test_operation_commits_and_aborts
+    model = FakeModel.new(operations: [], groups: [], source_snapshot: {})
+
+    result = MarinePlywoodNesting::Sketchup::Operation.run(model, 'Preview') { :ok }
+    assert_equal :ok, result
+    assert_equal [[:start, 'Preview', true], [:commit]], model.operations
+
+    assert_raises(RuntimeError) do
+      MarinePlywoodNesting::Sketchup::Operation.run(model, 'Broken') { raise 'boom' }
+    end
+    assert_equal [:abort], model.operations.last
+  end
+
+  def test_builds_locked_versioned_preview_hierarchy_without_source_mutation
+    model = FakeModel.new(operations: [], groups: [], source_snapshot: { ids: [1, 2], transforms: ['a'] })
+    job = preview_job
+    before = Marshal.load(Marshal.dump(model.source_snapshot))
+
+    preview = MarinePlywoodNesting::Sketchup::PreviewBuilder.new(model: model, clock: Time.utc(2026, 6, 25, 8, 9, 10)).build(job)
+
+    assert_equal before, model.source_snapshot
+    assert_equal 'CNC 排版_20260625_080910', preview.fetch(:name)
+    assert_equal true, preview.fetch(:locked)
+    assert_equal 1220.0, preview.fetch(:origin_x)
+    assert_equal [18.0], preview.fetch(:thicknesses)
+    assert_equal 'T18_S1', preview.fetch(:sheets).first.fetch(:name)
+    assert_equal ['sheet_border', 'part:P1', 'through:P1:1', 'pocket:P1:6.0', 'label:P1', 'stats'], preview.fetch(:sheets).first.fetch(:helpers)
+    assert_equal false, preview.to_s.include?('dogbone')
+  end
+
+  def test_new_version_on_rerun
+    model = FakeModel.new(operations: [], groups: [], source_snapshot: {})
+    builder = MarinePlywoodNesting::Sketchup::PreviewBuilder.new(model: model, clock: Time.utc(2026, 6, 25, 8, 9, 10))
+
+    first = builder.build(preview_job)
+    second = builder.build(preview_job)
+
+    assert_equal 'CNC 排版_20260625_080910', first.fetch(:name)
+    assert_equal 'CNC 排版_20260625_080910_v2', second.fetch(:name)
+  end
+
+  private
+
+  def preview_job
+    {
+      source_bounds: { max_x: 0.0 },
+      sheet_width: 1220.0,
+      sheets: [
+        {
+          thickness: 18.0,
+          index: 1,
+          width: 1220.0,
+          height: 2440.0,
+          placements: [
+            {
+              part: {
+                id: 'P1',
+                name: '侧板',
+                outer: [[0, 0], [100, 0], [100, 50], [0, 50]],
+                through_cuts: [[[10, 10], [20, 10], [20, 20], [10, 20]]],
+                pockets: [{ depth: 6.0, contour: [[30, 10], [45, 10], [45, 25], [30, 25]] }]
+              },
+              x: 2.0,
+              y: 2.0,
+              rotation: 0.0
+            }
+          ]
+        }
+      ]
+    }
+  end
+end
