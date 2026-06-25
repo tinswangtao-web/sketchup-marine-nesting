@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>海洋板 CNC 排版</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main>
+      <section id="analysis">
+        <h1>海洋板 CNC 排版</h1>
+        <p>分析板件、按厚度排版，并在审核后导出 DXF。</p>
+      </section>
+      <section id="settings">
+        <label>板边距 <input id="edge-margin" type="number" value="2"></label>
+        <label>零件间距 <input id="part-spacing" type="number" value="6"></label>
+      </section>
+      <section id="actions">
+        <button id="quick" disabled>快速排版</button>
+        <button id="fine" disabled>精细排版</button>
+        <button id="export" disabled>导出 DXF</button>
+      </section>
+      <section id="progress" aria-live="polite"></section>
+      <section id="result"></section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

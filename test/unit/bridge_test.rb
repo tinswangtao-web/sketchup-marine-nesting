@@ -1,0 +1,105 @@
+require 'json'
+require_relative '../test_helper'
+require_relative '../../marine_plywood_nesting/nesting/bridge'
+
+class BridgeTest < Minitest::Test
+  class FakeDialog
+    attr_reader :callbacks, :events, :scripts, :file
+
+    def initialize
+      @callbacks = {}
+      @events = []
+      @scripts = []
+    end
+
+    def add_action_callback(name, &block)
+      @events << [:callback, name]
+      @callbacks[name] = block
+    end
+
+    def set_file(path)
+      @events << [:set_file, path]
+      @file = path
+    end
+
+    def show
+      @events << [:show]
+    end
+
+    def execute_script(script)
+      @scripts << script
+    end
+
+    def trigger(name, payload = nil)
+      callbacks.fetch(name).call(self, payload)
+    end
+  end
+
+  def test_registers_callbacks_and_loads_local_file_before_show
+    dialog = FakeDialog.new
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(dialog: dialog, ui_path: ui_path)
+
+    bridge.show
+
+    assert_equal 'dialog_ready', dialog.events.first.last
+    assert_equal [:show], dialog.events.last
+    assert_equal ui_path, dialog.file
+    refute_match(%r{\Ahttps?://}, dialog.file)
+  end
+
+  def test_starts_after_ready_with_json_escaping_and_one_active_job
+    dialog = FakeDialog.new
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(dialog: dialog, ui_path: ui_path)
+    bridge.show
+    dialog.trigger('dialog_ready')
+
+    bridge.start('job-1', { name: "</script><script>alert('x')</script>" })
+
+    assert_match(/\AMarineNesting\.start\(/, dialog.scripts.last)
+    refute_includes dialog.scripts.last, '</script><script>'
+    assert_raises(RuntimeError) { bridge.start('job-2', {}) }
+  end
+
+  def test_forwards_progress_accepts_matching_result_and_rejects_stale_callbacks
+    dialog = FakeDialog.new
+    progress = []
+    completed = []
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(
+      dialog: dialog,
+      ui_path: ui_path,
+      on_progress: ->(payload) { progress << payload },
+      on_complete: ->(payload) { completed << payload }
+    )
+    bridge.show
+    dialog.trigger('dialog_ready')
+    bridge.start('job-1', {})
+
+    dialog.trigger('nesting_progress', JSON.generate('jobId' => 'job-1', 'placed' => 1))
+    dialog.trigger('nesting_complete', JSON.generate('jobId' => 'stale', 'placements' => []))
+    dialog.trigger('nesting_complete', JSON.generate('jobId' => 'job-1', 'placements' => []))
+
+    assert_equal 1, progress.length
+    assert_equal 1, completed.length
+    assert_nil bridge.active_job_id
+  end
+
+  def test_cancel_and_close_cleanup
+    dialog = FakeDialog.new
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(dialog: dialog, ui_path: ui_path)
+    bridge.show
+    dialog.trigger('dialog_ready')
+    bridge.start('job-1', {})
+    bridge.cancel
+
+    assert_equal "MarineNesting.cancel(\"job-1\")", dialog.scripts.last
+    dialog.trigger('dialog_closed')
+
+    assert_nil bridge.active_job_id
+  end
+
+  private
+
+  def ui_path
+    File.expand_path('../../marine_plywood_nesting/ui/index.html', __dir__)
+  end
+end
