@@ -39,6 +39,17 @@ class CircleNormalizerTest < Minitest::Test
     assert_equal 'existing_arc', skipped.warnings.first.code
   end
 
+  def test_skips_symmetric_radius_consistent_vertices_that_are_not_ordered_around_circle
+    ordered = regular_polygon_vertices(centre: [0.0, 0.0], radius: 10.0, segments: 24)
+    shuffled = ordered.each_slice(2).flat_map(&:reverse)
+    contour = MarinePlywoodNesting::Export::ExportContour.new(layer: 'T18_CUT', kind: :cut, vertices: shuffled)
+
+    skipped = MarinePlywoodNesting::Export::CircleNormalizer.normalize(contour: contour, tolerance_mm: 0.05)
+
+    assert_equal :polyline, skipped.entity.type
+    assert_equal 'unordered_vertices', skipped.warnings.first.code
+  end
+
   private
 
   def regular_polygon_vertices(centre:, radius:, segments:)

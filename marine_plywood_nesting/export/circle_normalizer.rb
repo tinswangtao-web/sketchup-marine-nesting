@@ -32,6 +32,9 @@ module MarinePlywoodNesting
         if radii.max - radii.min > tolerance_mm
           return polyline(contour, Warning.new(code: 'inconsistent_radius', message: 'Vertex radii are not consistent'))
         end
+        unless ordered_around_circle?(contour.vertices, centre, tolerance_mm)
+          return polyline(contour, Warning.new(code: 'unordered_vertices', message: 'Vertices do not traverse the fitted circle once in order'))
+        end
 
         NormalizationResult.new(
           entity: CircleEntity.new(type: :circle, layer: contour.layer, kind: contour.kind, centre: centre, radius: radii.sum / radii.length, source_contour_id: contour.source_contour_id),
@@ -73,6 +76,33 @@ module MarinePlywoodNesting
 
       def distance(a, b)
         Math.hypot(a[0] - b[0], a[1] - b[1])
+      end
+
+      def ordered_around_circle?(vertices, centre, tolerance_mm)
+        direction = nil
+        total = 0.0
+        center = [centre.x, centre.y]
+        vertices.each_with_index do |point, index|
+          following = vertices[(index + 1) % vertices.length]
+          return false if distance(point, following) <= tolerance_mm
+
+          angle = signed_angle([point[0] - center[0], point[1] - center[1]], [following[0] - center[0], following[1] - center[1]])
+          return false if angle.abs <= 1e-9
+
+          step_direction = angle.positive? ? 1 : -1
+          direction ||= step_direction
+          return false if step_direction != direction
+
+          total += angle
+        end
+        (total.abs - (2.0 * Math::PI)).abs <= 0.01
+      end
+
+      def signed_angle(from, to)
+        value = Math.atan2(to[1], to[0]) - Math.atan2(from[1], from[0])
+        value -= 2.0 * Math::PI while value > Math::PI
+        value += 2.0 * Math::PI while value < -Math::PI
+        value
       end
     end
   end
