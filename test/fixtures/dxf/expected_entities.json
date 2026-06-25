@@ -1,0 +1,10 @@
+{
+  "layers": {
+    "T18_SHEET": 1,
+    "T18_CUT": 2,
+    "T18_POCKET_D6": 1,
+    "T18_ANNOTATION": 1
+  },
+  "circles": 1,
+  "closed_polylines": 3
+}
