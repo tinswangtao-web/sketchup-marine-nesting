@@ -67,13 +67,17 @@ class ControllerTest < Minitest::Test
   end
 
   class Dialog
-    attr_reader :options, :file, :shown
+    attr_reader :options, :file, :shown, :callbacks, :scripts
 
     def initialize(options)
       @options = options
+      @callbacks = {}
+      @scripts = []
     end
 
-    def add_action_callback(_name); end
+    def add_action_callback(name, &block)
+      callbacks[name] = block
+    end
 
     def set_file(path)
       @file = path
@@ -81,6 +85,10 @@ class ControllerTest < Minitest::Test
 
     def show
       @shown = true
+    end
+
+    def execute_script(script)
+      scripts << script
     end
   end
 
@@ -110,6 +118,14 @@ class ControllerTest < Minitest::Test
   class FakeSketchupRuntime
     class << self
       attr_accessor :active_model
+    end
+  end
+
+  Bounds = Struct.new(:width, :height, :depth, keyword_init: true)
+  Face = Struct.new(:normal)
+  Entity = Struct.new(:persistent_id, :name, :bounds, :entities, keyword_init: true) do
+    def manifold?
+      true
     end
   end
 
@@ -206,6 +222,29 @@ class ControllerTest < Minitest::Test
     assert_match(/海洋板 CNC 排版/, FakeUI.dialogs.first.options.fetch(:dialog_title))
     assert_equal File.expand_path('../../marine_plywood_nesting/ui/index.html', __dir__), FakeUI.dialogs.first.file
     assert_equal true, FakeUI.dialogs.first.shown
+  end
+
+  def test_command_analyzes_current_selection_from_dialog_callback
+    selected = Entity.new(
+      persistent_id: 101,
+      name: 'Panel',
+      bounds: Bounds.new(width: 100.0 / 25.4, height: 50.0 / 25.4, depth: 18.0 / 25.4),
+      entities: [Face.new([0, 0, 1])]
+    )
+    model = Struct.new(:selection).new([selected])
+    command = MarinePlywoodNesting::Command
+    command.reset_for_test
+    FakeUI.reset
+    FakeSketchupRuntime.active_model = model
+
+    command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
+    FakeUI.menu_instance.items.first.last.call
+    dialog = FakeUI.dialogs.first
+    dialog.callbacks.fetch('dialog_ready').call(dialog, nil)
+    dialog.callbacks.fetch('analyze_selection').call(dialog, JSON.generate('edgeMargin' => 2, 'partSpacing' => 6))
+
+    assert_match(/analysisResult/, dialog.scripts.last)
+    assert_match(/ready/, dialog.scripts.last)
   end
 
   private

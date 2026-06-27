@@ -7,8 +7,8 @@ module MarinePlywoodNesting
         File.expand_path('index.html', __dir__)
       end
 
-      def self.build(html_dialog)
-        Nesting::Bridge.new(dialog: html_dialog, ui_path: ui_path)
+      def self.build(html_dialog, **callbacks)
+        Nesting::Bridge.new({ dialog: html_dialog, ui_path: ui_path }.merge(callbacks))
       end
     end
   end

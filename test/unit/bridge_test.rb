@@ -97,6 +97,23 @@ class BridgeTest < Minitest::Test
     assert_nil bridge.active_job_id
   end
 
+  def test_forwards_analysis_request_and_pushes_analysis_result
+    dialog = FakeDialog.new
+    requests = []
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(
+      dialog: dialog,
+      ui_path: ui_path,
+      on_analyze: ->(payload) { requests << payload }
+    )
+    bridge.show
+    dialog.trigger('analyze_selection', JSON.generate('edgeMargin' => 2, 'partSpacing' => 6))
+
+    bridge.analysis_result(status: 'ready', parts: [{ id: 'P1' }], issues: [])
+
+    assert_equal({ 'edgeMargin' => 2, 'partSpacing' => 6 }, requests.first)
+    assert_match(/\AMarineNesting\.analysisResult\(/, dialog.scripts.last)
+  end
+
   private
 
   def ui_path

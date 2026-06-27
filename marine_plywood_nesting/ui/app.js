@@ -97,6 +97,64 @@ export function createDialogState() {
   };
 }
 
+export function initializeDialog({ document = globalThis.document, state = createDialogState(), sketchup = globalThis.sketchup } = {}) {
+  const nodes = {
+    analyze: document.getElementById('analyze'),
+    quick: document.getElementById('quick'),
+    fine: document.getElementById('fine'),
+    export: document.getElementById('export'),
+    edgeMargin: document.getElementById('edge-margin'),
+    partSpacing: document.getElementById('part-spacing'),
+    progress: document.getElementById('progress'),
+    result: document.getElementById('result')
+  };
+
+  function refresh() {
+    nodes.quick.disabled = !state.quickEnabled();
+    nodes.fine.disabled = !state.fineEnabled();
+    nodes.export.disabled = !state.exportEnabled();
+  }
+
+  nodes.analyze?.addEventListener('click', () => {
+    nodes.progress.textContent = '正在分析当前选择...';
+    sketchup?.analyze_selection?.(JSON.stringify({
+      edgeMargin: Number(nodes.edgeMargin.value),
+      partSpacing: Number(nodes.partSpacing.value)
+    }));
+  });
+
+  function analysisResult(payload) {
+    if (payload.status === 'ready') {
+      state.analysisReady(payload);
+      nodes.progress.textContent = `分析完成：${payload.parts.length} 个板件`;
+      nodes.result.innerHTML = renderParts(payload.parts);
+    } else {
+      state.analysisBlocked(payload);
+      nodes.progress.textContent = '分析发现阻断问题';
+      nodes.result.innerHTML = state.issueReport();
+    }
+    refresh();
+  }
+
+  globalThis.MarineNesting = {
+    ...(globalThis.MarineNesting || {}),
+    analysisResult
+  };
+
+  refresh();
+  return { state, analysisResult, refresh };
+}
+
+function renderParts(parts = []) {
+  return parts.map((part) => [
+    '<article class="part">',
+    `<strong>${escapeHtml(part.id)}</strong>`,
+    part.name ? `<span>${escapeHtml(part.name)}</span>` : '',
+    `<span>${escapeHtml(part.thickness)}mm</span>`,
+    '</article>'
+  ].join('')).join('');
+}
+
 export function renderIssueReport(issues = []) {
   return issues.map((issue) => {
     const partId = issue.partId ?? issue.part_id ?? '';
@@ -137,9 +195,11 @@ const defaultEngine = {
 };
 
 const app = createApp();
+const dialog = globalThis.document ? initializeDialog() : null;
 globalThis.MarineNesting = {
   start: (request) => app.start(request),
-  cancel: (jobId) => app.cancel(jobId)
+  cancel: (jobId) => app.cancel(jobId),
+  analysisResult: (payload) => dialog?.analysisResult(payload)
 };
 
 globalThis.sketchup?.dialog_ready?.();
