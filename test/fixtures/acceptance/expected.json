@@ -1,0 +1,36 @@
+{
+  "valid_mixed_cabinet": {
+    "part_count": 6,
+    "thickness_groups": {
+      "9": 1,
+      "12": 1,
+      "18": 4
+    },
+    "feature_counts": {
+      "through_cuts": 2,
+      "blind_pockets": 1,
+      "stepped_recess_levels": 2,
+      "concave_outer_parts": 1
+    },
+    "dxf": {
+      "circles": 1,
+      "closed_polylines": 7,
+      "layers": {
+        "T18_CUT": 5,
+        "T18_ANNOTATION": 4,
+        "T12_CUT": 1,
+        "T9_CUT": 1
+      },
+      "warnings": ["odd_vertex_count"]
+    },
+    "blocking_issue_codes": []
+  },
+  "invalid_double_sided_pocket": {
+    "part_count": 0,
+    "blocking_issue_codes": ["double_sided_pocket"]
+  },
+  "invalid_sloped_bottom": {
+    "part_count": 0,
+    "blocking_issue_codes": ["unsupported_sloped_bottom"]
+  }
+}
