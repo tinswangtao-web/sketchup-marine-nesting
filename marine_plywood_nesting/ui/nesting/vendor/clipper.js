@@ -3,23 +3,23 @@
  * Author    :  Angus Johnson                                                   *
  * Version   :  6.4.2                                                           *
  * Date      :  27 February 2017                                                *
- * Website   :  http://www.angusj.com                                           *
+ * Website   :  [offline reference removed]                                           *
  * Copyright :  Angus Johnson 2010-2017                                         *
  *                                                                              *
  * License:                                                                     *
  * Use, modification & distribution is subject to Boost Software License Ver 1. *
- * http://www.boost.org/LICENSE_1_0.txt                                         *
+ * [offline reference removed]                                         *
  *                                                                              *
  * Attributions:                                                                *
  * The code in this library is an extension of Bala Vatti's clipping algorithm: *
  * "A generic solution to polygon clipping"                                     *
  * Communications of the ACM, Vol 35, Issue 7 (July 1992) pp 56-63.             *
- * http://portal.acm.org/citation.cfm?id=129906                                 *
+ * [offline reference removed]                                 *
  *                                                                              *
  * Computer graphics and geometric modeling: implementation and algorithms      *
  * By Max K. Agoston                                                            *
  * Springer; 1 edition (January 4, 2005)                                        *
- * http://books.google.com/books?q=vatti+clipping+agoston                       *
+ * [offline reference removed]                       *
  *                                                                              *
  * See also:                                                                    *
  * "Polygon Offsetting by Computing Winding Numbers"                            *
@@ -27,7 +27,7 @@
  * ASME 2005 International Design Engineering Technical Conferences             *
  * and Computers and Information in Engineering Conference (IDETC/CIE2005)      *
  * September 24-28, 2005 , Long Beach, California, USA                          *
- * http://www.me.berkeley.edu/~mcmains/pubs/DAC05OffsetPolygon.pdf              *
+ * [offline reference removed]              *
  *                                                                              *
  *******************************************************************************/
 /*******************************************************************************
@@ -47,7 +47,7 @@
  * +-4503599627370495 ( sqrt(2^106 -1)/2 )                                      *
  *                                                                              *
  * Tom Wu's JSBN proved to be the fastest big integer library:                  *
- * http://jsperf.com/big-integer-library-test                                   *
+ * [offline reference removed]                                   *
  *                                                                              *
  * This class can be made simpler when (if ever) 64-bit integer support comes   *
  * or floating point Clipper is released.                                       *
@@ -56,11 +56,11 @@
 /*******************************************************************************
  *                                                                              *
  * Basic JavaScript BN library - subset useful for RSA encryption.              *
- * http://www-cs-students.stanford.edu/~tjw/jsbn/                               *
+ * [offline reference removed]                               *
  * Copyright (c) 2005  Tom Wu                                                   *
  * All Rights Reserved.                                                         *
  * See "LICENSE" for details:                                                   *
- * http://www-cs-students.stanford.edu/~tjw/jsbn/LICENSE                        *
+ * [offline reference removed]                        *
  *                                                                              *
  *******************************************************************************/
 (function ()
@@ -2054,7 +2054,7 @@
 
 	/*
 	-----------------------------------
-	cast_32 speedtest: http://jsperf.com/truncate-float-to-integer/2
+	cast_32 speedtest: [offline reference removed]
 	-----------------------------------
 	*/
 	if (browser.msie || browser.opera || browser.safari) ClipperLib.Cast_Int32 = function (a)
@@ -2069,7 +2069,7 @@
 
 	/*
 	--------------------------
-	cast_64 speedtests: http://jsperf.com/truncate-float-to-integer
+	cast_64 speedtests: [offline reference removed]
 	Chrome: bitwise_not_floor
 	Firefox17: toInteger (typeof test)
 	IE9: bitwise_or_floor
@@ -5275,7 +5275,7 @@
 
 	/*
 	--------------------------------
-	Round speedtest: http://jsperf.com/fastest-round
+	Round speedtest: [offline reference removed]
 	--------------------------------
 	*/
 	var R1 = function (a)
@@ -6096,7 +6096,7 @@
 	{
 		//returns 0 if false, +1 if true, -1 if pt ON polygon boundary
 		//See "The Point in Polygon Problem for Arbitrary Polygons" by Hormann & Agathos
-		//http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.88.5498&rep=rep1&type=pdf
+		//[offline reference removed]
 		var result = 0,
 			cnt = path.length;
 		if (cnt < 3)
@@ -6499,7 +6499,7 @@
 		//(y¹ - y²)x + (x² - x¹)y + (y² - y¹)x¹ - (x² - x¹)y¹ = 0
 		//A = (y¹ - y²); B = (x² - x¹); C = (y² - y¹)x¹ - (x² - x¹)y¹
 		//perpendicular distance of point (x³,y³) = (Ax³ + By³ + C)/Sqrt(A² + B²)
-		//see http://en.wikipedia.org/wiki/Perpendicular_distance
+		//see [offline reference removed]
 		var A = ln1.Y - ln2.Y;
 		var B = ln2.X - ln1.X;
 		var C = A * ln1.X + B * ln1.Y;
