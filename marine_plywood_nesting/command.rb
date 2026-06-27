@@ -1,3 +1,5 @@
+require_relative 'config'
+
 module MarinePlywoodNesting
   module Command
     MENU_LABEL = '海洋板 CNC 排版'.freeze

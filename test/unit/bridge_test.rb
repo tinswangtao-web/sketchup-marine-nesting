@@ -114,6 +114,13 @@ class BridgeTest < Minitest::Test
     assert_match(/\AMarineNesting\.analysisResult\(/, dialog.scripts.last)
   end
 
+  def test_dialog_builder_uses_ruby3_keyword_arguments
+    source = File.read(File.expand_path('../../marine_plywood_nesting/ui/dialog.rb', __dir__))
+
+    refute_includes source, 'Bridge.new({'
+    assert_includes source, 'Bridge.new(dialog:'
+  end
+
   private
 
   def ui_path
