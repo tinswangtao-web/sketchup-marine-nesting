@@ -247,6 +247,13 @@ class ControllerTest < Minitest::Test
     assert_match(/ready/, dialog.scripts.last)
   end
 
+  def test_command_uses_ruby3_keyword_arguments_for_config_payload
+    source = File.read(File.expand_path('../../marine_plywood_nesting/command.rb', __dir__))
+
+    refute_includes source, 'config.with(values)'
+    assert_includes source, 'config.with(**values)'
+  end
+
   private
 
   def controller_with(job: nil, analyzer: nil, bridge: Bridge.new, previewer: Previewer.new)

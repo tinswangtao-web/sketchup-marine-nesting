@@ -25,6 +25,21 @@ test('renders actionable issue fields without raw backtraces', () => {
   assert.match(html, /data-part-id="P-123"/);
 });
 
+test('renders exception summary without stack frames', () => {
+  const html = renderIssueReport([
+    {
+      severity: 'blocking',
+      code: 'analysis_failed',
+      message: 'Analysis failed: ArgumentError: wrong number of arguments',
+      suggestion: 'Open SketchUp Ruby Console for details.',
+      backtrace: ['plugin.rb:10:in bad']
+    }
+  ]);
+
+  assert.match(html, /ArgumentError/);
+  assert.doesNotMatch(html, /plugin\.rb:10/);
+});
+
 test('export failure leaves preview mode and stores report', () => {
   const state = createDialogState();
   state.analysisReady({ parts: [{ id: 'P1' }], issues: [] });

@@ -127,6 +127,7 @@ module MarinePlywoodNesting
         dialog_for(model).analysis_result(analysis_payload(job))
       rescue StandardError => e
         warn("[marine_plywood_nesting] analysis failed: #{e.class}: #{e.message}")
+        warn(e.backtrace.join("\n")) if e.backtrace
         dialog_for(model).analysis_result(
           status: 'blocked',
           parts: [],
@@ -137,7 +138,7 @@ module MarinePlywoodNesting
               partId: nil,
               name: nil,
               instancePath: [],
-              message: 'Analysis failed.',
+              message: "Analysis failed: #{e.class}: #{e.message}",
               suggestion: 'Open SketchUp Ruby Console for details, fix model geometry, and retry.'
             }
           ]
@@ -149,7 +150,7 @@ module MarinePlywoodNesting
         values = {}
         values[:edge_margin] = payload.fetch('edgeMargin') if payload.key?('edgeMargin')
         values[:part_spacing] = payload.fetch('partSpacing') if payload.key?('partSpacing')
-        values.empty? ? config : config.with(values)
+        values.empty? ? config : config.with(**values)
       end
 
       def analysis_payload(job)
