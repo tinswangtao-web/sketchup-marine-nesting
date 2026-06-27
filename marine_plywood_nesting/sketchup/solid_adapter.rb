@@ -51,7 +51,40 @@ module MarinePlywoodNesting
         !entity.respond_to?(:manifold?) || entity.manifold?
       end
 
+      def payload(entity)
+        width, depth, height = dimensions_mm(entity.bounds)
+        sorted = [width, depth, height].sort
+        thickness = sorted.first
+        panel_width, panel_height = sorted[1], sorted[2]
+
+        {
+          'id' => persistent_id(entity).to_s,
+          'name' => name(entity),
+          'thickness' => thickness,
+          'a_face_loops' => [
+            {
+              'kind' => 'outer',
+              'points' => [[0.0, 0.0], [panel_height, 0.0], [panel_height, panel_width], [0.0, panel_width]],
+              'through' => false
+            }
+          ],
+          'pockets' => []
+        }
+      end
+
       private
+
+      def dimensions_mm(bounds)
+        if bounds.respond_to?(:width) && bounds.respond_to?(:height) && bounds.respond_to?(:depth)
+          return [bounds.width, bounds.depth, bounds.height].map { |value| Float(value) * INCH_TO_MM }
+        end
+
+        points = Array(bounds)
+        xs = points.map { |point| Float(point[0]) * INCH_TO_MM }
+        ys = points.map { |point| Float(point[1]) * INCH_TO_MM }
+        zs = points.map { |point| Float(point[2]) * INCH_TO_MM }
+        [xs.max - xs.min, ys.max - ys.min, zs.max - zs.min]
+      end
 
       def face?(entity)
         entity.class.name.end_with?('Face') || entity.respond_to?(:normal)

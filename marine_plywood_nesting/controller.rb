@@ -1,6 +1,8 @@
 require_relative 'config'
 require_relative 'errors'
 require_relative 'model/job'
+require_relative 'export/export_model'
+require_relative 'export/safe_writer'
 
 module MarinePlywoodNesting
   class Controller
@@ -97,6 +99,30 @@ module MarinePlywoodNesting
       state == :previewed && @export_valid
     end
 
+    def export_dxf(path:, cutter_diameter:, config:)
+      transition!(:exporting, from: [:previewed])
+      export_model = Export::ExportModel.build(
+        export_job(config),
+        cutter_diameter: cutter_diameter,
+        tolerance_mm: config.modelling_tolerance,
+        spacing_mm: config.part_spacing
+      )
+      issue_hashes = export_model.issues.map { |issue| export_issue_hash(issue) }
+      if issue_hashes.any?
+        @state = :previewed
+        return { written_files: 0, issues: issue_hashes, warnings: [] }
+      end
+
+      result = Export::SafeWriter.new.write(path, manifest_for(export_model))
+      @state = :previewed
+      @export_valid = true
+      { written_files: 1, issues: [], warnings: result.warnings.map { |warning| warning_hash(warning) } }
+    rescue StandardError => e
+      @state = :previewed
+      @export_valid = true
+      { written_files: 0, issues: [exception_issue_hash(e)], warnings: [] }
+    end
+
     private
 
     attr_reader :analyzer, :bridge, :previewer
@@ -120,6 +146,96 @@ module MarinePlywoodNesting
 
     def sequence
       @sequence = @sequence.to_i + 1
+    end
+
+    def export_job(config)
+      {
+        sheets: Array(@nested_result.fetch(:sheets)).map do |sheet|
+          {
+            index: sheet.fetch(:index),
+            width: sheet.fetch(:width, config.sheet_width),
+            height: sheet.fetch(:height, config.sheet_height),
+            margin: sheet.fetch(:margin, config.edge_margin),
+            parts: Array(sheet.fetch(:placements)).map { |placement| export_part(placement) }
+          }
+        end
+      }
+    end
+
+    def export_part(placement)
+      part = placement.fetch(:part)
+      {
+        id: part.fetch(:id),
+        outer: transform_points(part.fetch(:outer), placement),
+        inner: Array(part.fetch(:through_cuts, [])).map { |loop| transform_points(loop, placement) },
+        circles: Array(part.fetch(:circles, [])).map { |loop| transform_points(loop, placement) }
+      }
+    end
+
+    def transform_points(points, placement)
+      angle = Float(placement.fetch(:rotation, 0.0)) * Math::PI / 180.0
+      cos = Math.cos(angle)
+      sin = Math.sin(angle)
+      x = Float(placement.fetch(:x, 0.0))
+      y = Float(placement.fetch(:y, 0.0))
+      points.map do |point|
+        px = Float(point[0])
+        py = Float(point[1])
+        [(px * cos) - (py * sin) + x, (px * sin) + (py * cos) + y]
+      end
+    end
+
+    def manifest_for(export_model)
+      layers = []
+      polylines = []
+      circles = []
+      labels = []
+      export_model.sheets.each do |sheet|
+        sheet.parts.each do |part|
+          layer = 'T18_CUT'
+          layers << layer
+          polylines << { layer: layer, points: part.outer, closed: true }
+          part.normalized_circles.each do |entity|
+            if entity.type == :circle
+              circles << { layer: layer, centre: [entity.centre.x, entity.centre.y], radius: entity.radius }
+            else
+              polylines << { layer: layer, points: entity.vertices, closed: true }
+            end
+          end
+          labels << { layer: 'T18_ANNOTATION', x: part.outer.first[0], y: part.outer.first[1], text: part.id }
+          layers << 'T18_ANNOTATION'
+        end
+      end
+      { layers: layers.uniq, polylines: polylines, circles: circles, labels: labels }
+    end
+
+    def export_issue_hash(issue)
+      {
+        severity: 'blocking',
+        code: issue.code,
+        partId: issue.part_id,
+        name: nil,
+        instancePath: [],
+        message: issue.message,
+        suggestion: 'Adjust layout spacing, sheet size, or cutter diameter and export again.'
+      }
+    end
+
+    def warning_hash(warning)
+      { code: warning.code, message: warning.message }
+    end
+
+    def exception_issue_hash(error)
+      warn("[marine_plywood_nesting] export failed: #{error.class}: #{error.message}")
+      {
+        severity: 'blocking',
+        code: 'export_failed',
+        partId: nil,
+        name: nil,
+        instancePath: [],
+        message: 'DXF export failed.',
+        suggestion: 'Check the Ruby Console for the diagnostic job log and try again.'
+      }
     end
   end
 end

@@ -32,6 +32,10 @@ class LeafCollectorTest < Minitest::Test
       node.faces.reject { |face| face['hidden'] }
     end
 
+    def payload(node)
+      node.name
+    end
+
     def manifold?(node)
       node.manifold
     end
@@ -44,6 +48,7 @@ class LeafCollectorTest < Minitest::Test
 
     assert_equal %w[12/31 12/44/8 12/44/9 12/80/81], parts.map(&:instance_path)
     assert_equal 'Side panel', parts.first.name
+    assert_equal 'Side panel', parts.first.node
     refute_includes parts.map(&:instance_path), '12'
     refute_includes parts.map(&:instance_path), '12/60'
     refute_includes parts.map(&:instance_path), '12/70'

@@ -17,6 +17,55 @@ class PreviewBuilderTest < Minitest::Test
     end
   end
 
+  class FakeEntities
+    attr_reader :groups
+
+    def initialize
+      @groups = []
+    end
+
+    def add_group
+      group = FakeSketchupGroup.new
+      groups << group
+      group
+    end
+  end
+
+  class FakeSketchupGroup
+    attr_accessor :name, :locked
+    attr_reader :entities
+
+    def initialize
+      @entities = FakeGroupEntities.new
+    end
+  end
+
+  class FakeGroupEntities
+    attr_reader :faces
+
+    def initialize
+      @faces = []
+    end
+
+    def add_face(*points)
+      @faces << points
+    end
+  end
+
+  FakeSketchupModel = Struct.new(:operations, :active_entities, keyword_init: true) do
+    def start_operation(name, disable_ui)
+      operations << [:start, name, disable_ui]
+    end
+
+    def commit_operation
+      operations << [:commit]
+    end
+
+    def abort_operation
+      operations << [:abort]
+    end
+  end
+
   def test_operation_commits_and_aborts
     model = FakeModel.new(operations: [], groups: [], source_snapshot: {})
 
@@ -56,6 +105,19 @@ class PreviewBuilderTest < Minitest::Test
 
     assert_equal 'CNC 排版_20260625_080910', first.fetch(:name)
     assert_equal 'CNC 排版_20260625_080910_v2', second.fetch(:name)
+  end
+
+  def test_creates_locked_sketchup_group_when_model_has_active_entities
+    entities = FakeEntities.new
+    model = FakeSketchupModel.new(operations: [], active_entities: entities)
+
+    preview = MarinePlywoodNesting::Sketchup::PreviewBuilder.new(model: model, clock: Time.utc(2026, 6, 25, 8, 9, 10)).build(preview_job)
+
+    assert_equal 'CNC 排版_20260625_080910', preview.fetch(:name)
+    assert_equal 1, entities.groups.length
+    assert_equal 'CNC 排版_20260625_080910', entities.groups.first.name
+    assert_equal true, entities.groups.first.locked
+    assert_equal 1, entities.groups.first.entities.faces.length
   end
 
   private

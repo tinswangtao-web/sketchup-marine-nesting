@@ -12,6 +12,7 @@ module MarinePlywoodNesting
       def build(job)
         Operation.run(model, 'Build CNC nesting preview') do
           preview = build_preview_hash(job)
+          build_sketchup_preview(preview) if model.respond_to?(:active_entities)
           model.groups << preview if model.respond_to?(:groups)
           preview
         end
@@ -33,6 +34,30 @@ module MarinePlywoodNesting
           thicknesses: sheets.map { |sheet| sheet.fetch(:thickness) }.uniq.sort,
           sheets: sheets
         }
+      end
+
+      def build_sketchup_preview(preview)
+        root = model.active_entities.add_group
+        root.name = preview.fetch(:name) if root.respond_to?(:name=)
+        root.locked = true if root.respond_to?(:locked=)
+        preview.fetch(:sheets).each_with_index do |sheet, index|
+          x_offset = index * (sheet.fetch(:width) + 50.0)
+          add_sheet_face(root.entities, x_offset, 0.0, sheet.fetch(:width), sheet.fetch(:height))
+        end
+        root
+      end
+
+      def add_sheet_face(entities, x, y, width, height)
+        entities.add_face(
+          [mm_to_inches(x), mm_to_inches(y), 0],
+          [mm_to_inches(x + width), mm_to_inches(y), 0],
+          [mm_to_inches(x + width), mm_to_inches(y + height), 0],
+          [mm_to_inches(x), mm_to_inches(y + height), 0]
+        )
+      end
+
+      def mm_to_inches(value)
+        Float(value) / 25.4
       end
 
       def build_sheet(sheet)

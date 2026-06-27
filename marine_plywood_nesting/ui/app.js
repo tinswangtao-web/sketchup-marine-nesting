@@ -41,6 +41,7 @@ export function createDialogState() {
   let activeJobId = null;
   let preview = null;
   let exportReady = false;
+  let issueReport = '';
 
   return {
     mode: () => mode,
@@ -48,17 +49,20 @@ export function createDialogState() {
     fineEnabled: () => mode === 'ready' || mode === 'nested' || mode === 'previewed',
     exportEnabled: () => mode === 'previewed' && exportReady,
     lastPreview: () => preview,
+    issueReport: () => issueReport,
 
     analysisReady() {
       mode = 'ready';
       activeJobId = null;
       exportReady = false;
+      issueReport = '';
     },
 
-    analysisBlocked() {
+    analysisBlocked(payload = {}) {
       mode = 'analysis_blocked';
       activeJobId = null;
       exportReady = false;
+      issueReport = renderIssueReport(payload.issues || []);
     },
 
     nestingStarted(jobId) {
@@ -78,12 +82,50 @@ export function createDialogState() {
       mode = 'previewed';
       preview = payload;
       exportReady = true;
+      issueReport = '';
     },
 
     cutterChanged() {
       exportReady = false;
+    },
+
+    exportFailed(payload = {}) {
+      mode = 'previewed';
+      exportReady = true;
+      issueReport = renderIssueReport(payload.issues || []);
     }
   };
+}
+
+export function renderIssueReport(issues = []) {
+  return issues.map((issue) => {
+    const partId = issue.partId ?? issue.part_id ?? '';
+    const instancePath = issue.instancePath ?? issue.instance_path ?? [];
+    const pathText = Array.isArray(instancePath) ? instancePath.join('/') : String(instancePath);
+    return [
+      '<article class="issue"',
+      partId ? ` data-part-id="${escapeHtml(partId)}"` : '',
+      '>',
+      `<strong>${escapeHtml(issue.code ?? 'unknown_issue')}</strong>`,
+      `<span>${escapeHtml(issue.severity ?? 'blocking')}</span>`,
+      partId ? `<span>${escapeHtml(partId)}</span>` : '',
+      issue.name ? `<span>${escapeHtml(issue.name)}</span>` : '',
+      pathText ? `<span>${escapeHtml(pathText)}</span>` : '',
+      `<p>${escapeHtml(issue.message ?? '')}</p>`,
+      issue.suggestion ? `<p>${escapeHtml(issue.suggestion)}</p>` : '',
+      '</article>'
+    ].join('');
+  }).join('');
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
 }
 
 const defaultEngine = {

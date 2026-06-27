@@ -54,6 +54,65 @@ class ControllerTest < Minitest::Test
     end
   end
 
+  class Menu
+    attr_reader :items
+
+    def initialize
+      @items = []
+    end
+
+    def add_item(label, &block)
+      @items << [label, block]
+    end
+  end
+
+  class Dialog
+    attr_reader :options, :file, :shown
+
+    def initialize(options)
+      @options = options
+    end
+
+    def add_action_callback(_name); end
+
+    def set_file(path)
+      @file = path
+    end
+
+    def show
+      @shown = true
+    end
+  end
+
+  module FakeUI
+    class << self
+      attr_reader :menu_instance, :dialogs
+
+      def reset
+        @menu_instance = Menu.new
+        @dialogs = []
+      end
+
+      def menu(name)
+        raise "unexpected menu #{name}" unless name == 'Extensions'
+
+        @menu_instance
+      end
+
+      def create_dialog(options)
+        dialog = Dialog.new(options)
+        dialogs << dialog
+        dialog
+      end
+    end
+  end
+
+  class FakeSketchupRuntime
+    class << self
+      attr_accessor :active_model
+    end
+  end
+
   def test_empty_selection_blocks_analysis
     controller = controller_with(job: FakeJob.new(parts: [], issues: []))
 
@@ -130,6 +189,23 @@ class ControllerTest < Minitest::Test
 
     assert_equal 1, command.install_count
     assert_same command.controller_for(model), command.controller_for(model)
+  end
+
+  def test_command_registers_menu_and_opens_local_html_dialog
+    model = Object.new
+    command = MarinePlywoodNesting::Command
+    command.reset_for_test
+    FakeUI.reset
+    FakeSketchupRuntime.active_model = model
+
+    command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
+    FakeUI.menu_instance.items.first.last.call
+
+    assert_equal '海洋板 CNC 排版', FakeUI.menu_instance.items.first.first
+    assert_equal 1, FakeUI.dialogs.length
+    assert_match(/海洋板 CNC 排版/, FakeUI.dialogs.first.options.fetch(:dialog_title))
+    assert_equal File.expand_path('../../marine_plywood_nesting/ui/index.html', __dir__), FakeUI.dialogs.first.file
+    assert_equal true, FakeUI.dialogs.first.shown
   end
 
   private

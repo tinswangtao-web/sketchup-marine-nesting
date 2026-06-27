@@ -44,7 +44,7 @@ module MarinePlywoodNesting
             name: adapter.name(node),
             instance_path: path.join('/'),
             world_transform: world_transform.freeze,
-            node: node
+            node: payload_for(node)
           )
           return Traversal.new(parts: [part], has_leaf: true)
         end
@@ -59,6 +59,12 @@ module MarinePlywoodNesting
       def stable_id(path)
         digest = Digest::SHA256.hexdigest([adapter.model_guid, path.join('/')].join(':')).upcase
         "P-#{digest[0, 12]}"
+      end
+
+      def payload_for(node)
+        return adapter.payload(node) if adapter.respond_to?(:payload)
+
+        node
       end
 
       def multiply(left, right)
