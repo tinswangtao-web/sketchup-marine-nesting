@@ -74,6 +74,51 @@ test('dialog analyze button calls SketchUp and enables nesting after analysis re
   assert.match(document.nodes.result.innerHTML, /P1/);
 });
 
+test('dialog nesting and export buttons call SketchUp callbacks', () => {
+  const calls = [];
+  const document = fakeDocument();
+  const state = createDialogState();
+
+  initializeDialog({
+    document,
+    state,
+    sketchup: {
+      analyze_selection: () => {},
+      start_nesting: (payload) => calls.push(['nest', JSON.parse(payload)]),
+      build_preview: () => calls.push(['preview']),
+      export_dxf: () => calls.push(['export'])
+    }
+  });
+
+  globalThis.MarineNesting.analysisResult({
+    status: 'ready',
+    parts: [{ id: 'P1', name: 'Panel', thickness: 18 }],
+    issues: []
+  });
+
+  document.nodes.quick.click();
+  assert.deepEqual(calls.shift(), ['nest', { mode: 'fast' }]);
+
+  globalThis.MarineNesting.nestingComplete({
+    jobId: 'nest-fast-1',
+    placements: [{ partId: 'P1', sheetIndex: 0, x: 2, y: 2, rotation: 0, mirrored: false }],
+    sheets: [{ index: 0, thickness: 18, width: 1220, height: 2440, margin: 2 }]
+  });
+  assert.deepEqual(calls.shift(), ['preview']);
+
+  globalThis.MarineNesting.previewBuilt({ name: 'CNC 排版_1' });
+  document.nodes.export.click();
+  assert.deepEqual(calls.shift(), ['export']);
+
+  globalThis.MarineNesting.analysisResult({
+    status: 'ready',
+    parts: [{ id: 'P1', name: 'Panel', thickness: 18 }],
+    issues: []
+  });
+  document.nodes.fine.click();
+  assert.deepEqual(calls.shift(), ['nest', { mode: 'fine' }]);
+});
+
 function fakeDocument() {
   const nodes = {
     analyze: fakeButton(),

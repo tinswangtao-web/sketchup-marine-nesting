@@ -20,10 +20,13 @@ module MarinePlywoodNesting
       @active_nesting_job_id = nil
       @last_valid_preview = nil
       @export_valid = false
+      @analysis_config = nil
     end
 
     def analyze(selection, config)
       transition!(:analyzing, from: [:idle, :analysis_blocked, :ready, :nested, :previewed])
+      @analysis_config = config
+      @part_by_id = nil
       if Array(selection).empty?
         @analysis_job = Model::Job.new(id: 'analysis-empty', parts: [], issues: [
           Issue.new(
@@ -41,6 +44,7 @@ module MarinePlywoodNesting
       end
 
       @analysis_job = analyzer.call(selection, config)
+      @analysis_job = with_no_parts_issue(analysis_job) if analysis_job.parts.empty? && analysis_job.issues.empty?
       @nested_result = nil
       @export_valid = false
       @state = blocking_issues?(analysis_job) || analysis_job.parts.empty? ? :analysis_blocked : :ready
@@ -49,6 +53,8 @@ module MarinePlywoodNesting
 
     def config_changed(_config)
       @analysis_job = nil
+      @analysis_config = nil
+      @part_by_id = nil
       @nested_result = nil
       @active_nesting_job_id = nil
       @export_valid = false
@@ -78,7 +84,7 @@ module MarinePlywoodNesting
     def nesting_complete(job_id, result)
       return unless state == :nesting && job_id == @active_nesting_job_id
 
-      @nested_result = result
+      @nested_result = normalize_nesting_result(result)
       @active_nesting_job_id = nil
       @state = :nested
       @export_valid = false
@@ -139,13 +145,111 @@ module MarinePlywoodNesting
 
     def nesting_request(mode)
       {
-        mode: mode,
-        parts: analysis_job.parts.map { |part| { id: part.id, thickness: part.thickness, outer: part.outer.points } }
+        schemaVersion: 1,
+        mode: mode.to_s,
+        seed: 1,
+        spacing: analysis_config.part_spacing,
+        sheets: nesting_sheets,
+        parts: analysis_job.parts.map { |part| part_request(part) }
       }
     end
 
     def sequence
       @sequence = @sequence.to_i + 1
+    end
+
+    def analysis_config
+      @analysis_config || Config.default
+    end
+
+    def with_no_parts_issue(job)
+      Model::Job.new(
+        id: job.respond_to?(:id) ? job.id : 'analysis-no-parts',
+        parts: [],
+        sheets: job.respond_to?(:sheets) ? job.sheets : [],
+        issues: [
+          Issue.new(
+            severity: :blocking,
+            code: :no_parts_found,
+            part_id: nil,
+            name: nil,
+            instance_path: [],
+            message: '没有识别到板件',
+            suggestion: '请选择直接包含实体面的板件组件，或先进入组件内部选择叶级板件后重试。'
+          )
+        ]
+      )
+    end
+
+    def nesting_sheets
+      analysis_job.parts.map(&:thickness).uniq.sort.map do |thickness|
+        {
+          thickness: thickness,
+          width: analysis_config.sheet_width,
+          height: analysis_config.sheet_height,
+          margin: analysis_config.edge_margin
+        }
+      end
+    end
+
+    def part_request(part)
+      {
+        id: part.id,
+        name: part.name,
+        thickness: part.thickness,
+        outer: part.outer.points,
+        through_cuts: part.through_cuts.map(&:points),
+        pockets: part.pockets.map { |pocket| { depth: pocket.depth, contour: pocket.contour.points } }
+      }
+    end
+
+    def normalize_nesting_result(result)
+      hash = indifferent_hash(result)
+      return result unless hash.key?(:sheets)
+      return result unless hash.key?(:placements)
+
+      sheets = Array(hash.fetch(:sheets)).each_with_index.map do |sheet, index|
+        sheet_hash = indifferent_hash(sheet)
+        sheet_index = sheet_hash.fetch(:index, index)
+        {
+          index: sheet_index,
+          thickness: Float(sheet_hash.fetch(:thickness)),
+          width: Float(sheet_hash.fetch(:width, analysis_config.sheet_width)),
+          height: Float(sheet_hash.fetch(:height, analysis_config.sheet_height)),
+          margin: Float(sheet_hash.fetch(:margin, analysis_config.edge_margin)),
+          usedArea: sheet_hash[:usedArea],
+          placements: placements_for(hash.fetch(:placements, []), sheet_index)
+        }
+      end
+      { sheets: sheets }
+    end
+
+    def placements_for(placements, sheet_index)
+      Array(placements).each_with_object([]) do |placement, result|
+        placement_hash = indifferent_hash(placement)
+        next unless Integer(placement_hash.fetch(:sheetIndex)) == Integer(sheet_index)
+
+        part = part_by_id.fetch(placement_hash.fetch(:partId))
+        result << {
+          partId: part.id,
+          x: Float(placement_hash.fetch(:x)),
+          y: Float(placement_hash.fetch(:y)),
+          rotation: Float(placement_hash.fetch(:rotation, 0.0)),
+          mirrored: placement_hash.fetch(:mirrored, false),
+          part: part_request(part)
+        }
+      end
+    end
+
+    def part_by_id
+      @part_by_id ||= analysis_job.parts.each_with_object({}) { |part, index| index[part.id] = part }
+    end
+
+    def indifferent_hash(hash)
+      hash.each_with_object({}) do |(key, value), result|
+        result[key.to_sym] = value
+        result[key] = value
+      end
     end
 
     def export_job(config)

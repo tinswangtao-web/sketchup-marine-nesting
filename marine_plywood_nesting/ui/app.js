@@ -14,6 +14,7 @@ export function createApp({ sketchup = globalThis.sketchup, engine = defaultEngi
         if (activeJobId === request.jobId) {
           activeJobId = null;
           sketchup?.nesting_complete?.(JSON.stringify(result));
+          globalThis.MarineNesting?.nestingComplete?.(result);
         }
       } catch (error) {
         const cancelled = cancelledJobs.has(request.jobId);
@@ -72,10 +73,11 @@ export function createDialogState() {
     },
 
     nestingComplete(result) {
-      if (result.jobId !== activeJobId) return;
+      if (activeJobId && result.jobId !== activeJobId) return false;
       mode = 'nested';
       activeJobId = null;
       exportReady = false;
+      return true;
     },
 
     previewBuilt(payload) {
@@ -123,6 +125,21 @@ export function initializeDialog({ document = globalThis.document, state = creat
     }));
   });
 
+  nodes.quick?.addEventListener('click', () => {
+    nodes.progress.textContent = '正在启动快速排版...';
+    sketchup?.start_nesting?.(JSON.stringify({ mode: 'fast' }));
+  });
+
+  nodes.fine?.addEventListener('click', () => {
+    nodes.progress.textContent = '正在启动精细排版...';
+    sketchup?.start_nesting?.(JSON.stringify({ mode: 'fine' }));
+  });
+
+  nodes.export?.addEventListener('click', () => {
+    nodes.progress.textContent = '正在导出 DXF...';
+    sketchup?.export_dxf?.(JSON.stringify({}));
+  });
+
   function analysisResult(payload) {
     if (payload.status === 'ready') {
       state.analysisReady(payload);
@@ -136,13 +153,50 @@ export function initializeDialog({ document = globalThis.document, state = creat
     refresh();
   }
 
+  function nestingStarted(request) {
+    state.nestingStarted(request.jobId);
+    nodes.progress.textContent = '正在排版...';
+    refresh();
+  }
+
+  function nestingComplete(result) {
+    if (!state.nestingComplete(result)) return;
+    nodes.progress.textContent = '排版完成，正在生成审核预览...';
+    sketchup?.build_preview?.(JSON.stringify({ jobId: result.jobId }));
+    refresh();
+  }
+
+  function previewBuilt(payload) {
+    state.previewBuilt(payload);
+    nodes.progress.textContent = '预览已生成，可以导出 DXF';
+    nodes.result.innerHTML = renderPreview(payload);
+    refresh();
+  }
+
+  function exportResult(payload) {
+    if ((payload.issues || []).length > 0) {
+      state.exportFailed(payload);
+      nodes.progress.textContent = '导出被阻断';
+      nodes.result.innerHTML = state.issueReport();
+    } else if (payload.written_files > 0 || payload.writtenFiles > 0) {
+      nodes.progress.textContent = 'DXF 已导出';
+    } else {
+      nodes.progress.textContent = '已取消导出';
+    }
+    refresh();
+  }
+
   globalThis.MarineNesting = {
     ...(globalThis.MarineNesting || {}),
-    analysisResult
+    analysisResult,
+    nestingStarted,
+    nestingComplete,
+    previewBuilt,
+    exportResult
   };
 
   refresh();
-  return { state, analysisResult, refresh };
+  return { state, analysisResult, nestingComplete, previewBuilt, exportResult, refresh };
 }
 
 function renderParts(parts = []) {
@@ -153,6 +207,16 @@ function renderParts(parts = []) {
     `<span>${escapeHtml(part.thickness)}mm</span>`,
     '</article>'
   ].join('')).join('');
+}
+
+function renderPreview(preview = {}) {
+  const sheets = preview.sheets || [];
+  return [
+    '<article class="preview">',
+    preview.name ? `<strong>${escapeHtml(preview.name)}</strong>` : '',
+    `<span>${escapeHtml(sheets.length)} 张板</span>`,
+    '</article>'
+  ].join('');
 }
 
 export function renderIssueReport(issues = []) {
@@ -197,9 +261,17 @@ const defaultEngine = {
 const app = createApp();
 const dialog = globalThis.document ? initializeDialog() : null;
 globalThis.MarineNesting = {
-  start: (request) => app.start(request),
+  ...(globalThis.MarineNesting || {}),
+  start: (request) => {
+    dialog?.state?.nestingStarted?.(request.jobId);
+    globalThis.MarineNesting?.nestingStarted?.(request);
+    return app.start(request);
+  },
   cancel: (jobId) => app.cancel(jobId),
-  analysisResult: (payload) => dialog?.analysisResult(payload)
+  analysisResult: (payload) => dialog?.analysisResult(payload),
+  nestingComplete: (payload) => dialog?.nestingComplete(payload),
+  previewBuilt: (payload) => dialog?.previewBuilt(payload),
+  exportResult: (payload) => dialog?.exportResult(payload)
 };
 
 globalThis.sketchup?.dialog_ready?.();

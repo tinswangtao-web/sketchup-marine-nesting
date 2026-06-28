@@ -52,6 +52,37 @@ class ExportModelTest < Minitest::Test
     assert_equal ['part_spacing', 'sheet_bounds'], model.issues.map(&:code).uniq.sort
   end
 
+  def test_spacing_validation_uses_true_contours_not_overlapping_bounding_boxes
+    job = {
+      sheets: [
+        {
+          index: 0,
+          width: 100,
+          height: 100,
+          margin: 2,
+          parts: [
+            {
+              id: 'L',
+              outer: [[10, 10], [60, 10], [60, 20], [20, 20], [20, 60], [10, 60]],
+              inner: [],
+              circles: []
+            },
+            {
+              id: 'NESTED_NEAR_NOTCH',
+              outer: [[30, 30], [50, 30], [50, 50], [30, 50]],
+              inner: [],
+              circles: []
+            }
+          ]
+        }
+      ]
+    }
+
+    model = MarinePlywoodNesting::Export::ExportModel.build(job, cutter_diameter: 6.0, tolerance_mm: 0.05, spacing_mm: 6.0)
+
+    assert_empty model.issues.select { |issue| issue.code == 'part_spacing' }
+  end
+
   private
 
   def regular_polygon_vertices(centre:, radius:, segments:)

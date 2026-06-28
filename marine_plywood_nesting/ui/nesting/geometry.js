@@ -1,4 +1,5 @@
 export const SCALE = 10000;
+const EPSILON = 1e-7;
 
 export function scalePath(path) {
   return path.map(([x, y]) => ({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) }));
@@ -31,10 +32,10 @@ export function offset(path, distance) {
 
 export function withinSheet(path, sheet) {
   const box = bounds(path);
-  return box.minX >= sheet.margin &&
-    box.minY >= sheet.margin &&
-    box.maxX <= sheet.width - sheet.margin &&
-    box.maxY <= sheet.height - sheet.margin;
+  return box.minX >= sheet.margin - EPSILON &&
+    box.minY >= sheet.margin - EPSILON &&
+    box.maxX <= sheet.width - sheet.margin + EPSILON &&
+    box.maxY <= sheet.height - sheet.margin + EPSILON;
 }
 
 export function overlaps(a, b) {

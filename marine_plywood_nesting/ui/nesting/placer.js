@@ -1,5 +1,7 @@
 import { rotate } from './geometry.js';
 
+const EPSILON = 1e-7;
+
 export function candidateRotations(path, mode = 'fast') {
   const base = new Set([0, 90]);
   for (let index = 0; index < path.length; index += 1) {
@@ -23,7 +25,6 @@ export function candidateRotations(path, mode = 'fast') {
 export function placeParts(request, order = null, progress = null, isCancelled = null) {
   const parts = order || sortedParts(request.parts);
   const sheets = [];
-  const cursors = new Map();
   const placements = [];
 
   for (const part of parts) {
@@ -31,19 +32,16 @@ export function placeParts(request, order = null, progress = null, isCancelled =
     const spec = request.sheets.find((sheet) => sheet.thickness === part.thickness);
     if (!spec) throw new Error(`no sheet for thickness ${part.thickness}`);
 
-    const candidate = bestOrientation(part, spec, request.mode);
-    if (!candidate) throw new Error(`part ${part.id} is larger than usable sheet`);
+    const candidates = orientationCandidates(part, spec, request.mode);
+    if (candidates.length === 0) throw new Error(`part ${part.id} is larger than usable sheet`);
 
-    let sheetIndex = findOpenSheet(sheets, spec.thickness);
-    if (sheetIndex === -1) sheetIndex = createSheet(sheets, cursors, spec);
-    let placement = tryPlaceOnSheet(part, candidate, spec, sheets[sheetIndex], cursors.get(sheetIndex), request.spacing);
+    let placement = tryPlaceOnExistingSheets(part, candidates, sheets, spec.thickness, request.spacing);
     if (!placement) {
-      sheetIndex = createSheet(sheets, cursors, spec);
-      placement = tryPlaceOnSheet(part, candidate, spec, sheets[sheetIndex], cursors.get(sheetIndex), request.spacing);
+      const sheet = createSheet(sheets, spec);
+      placement = tryPlaceOnSheet(part, candidates, sheet, request.spacing);
     }
     if (!placement) throw new Error(`part ${part.id} is larger than usable sheet`);
 
-    placement.sheetIndex = sheetIndex;
     placements.push(placement);
     progress?.({ jobId: request.jobId, placed: placements.length, total: request.parts.length });
   }
@@ -52,7 +50,14 @@ export function placeParts(request, order = null, progress = null, isCancelled =
     schemaVersion: 1,
     jobId: request.jobId,
     placements: placements.sort((a, b) => a.partId.localeCompare(b.partId)),
-    sheets: sheets.map((sheet, index) => ({ ...sheet, index, usedArea: usedArea(placements, index, request.parts) }))
+    sheets: sheets.map((sheet, index) => ({
+      index,
+      thickness: sheet.thickness,
+      width: sheet.width,
+      height: sheet.height,
+      margin: sheet.margin,
+      usedArea: usedArea(placements, index, request.parts)
+    }))
   };
 }
 
@@ -60,47 +65,178 @@ function sortedParts(parts) {
   return [...parts].sort((a, b) => (area(b.outer) - area(a.outer)) || a.id.localeCompare(b.id));
 }
 
-function bestOrientation(part, spec, mode) {
+function orientationCandidates(part, spec, mode) {
+  const envelope = part.dogboneEnvelope || 0;
   return candidateRotations(part.outer, mode).map((rotation) => {
     const path = rotate(part.outer, rotation);
-    const box = bounds(path);
+    const envelopePath = path.map(([x, y]) => [
+      x + (Math.sign(x) * envelope),
+      y + (Math.sign(y) * envelope)
+    ]);
+    const box = bounds(envelopePath);
     return { rotation, minX: box.minX, minY: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY };
-  }).find((candidate) => (
+  }).filter((candidate) => (
     candidate.width <= spec.width - (spec.margin * 2) &&
     candidate.height <= spec.height - (spec.margin * 2)
   ));
 }
 
-function tryPlaceOnSheet(part, candidate, spec, sheet, cursor, spacing) {
-  if (cursor.x + candidate.width > spec.width - spec.margin) {
-    cursor.x = spec.margin;
-    cursor.y += cursor.rowHeight + spacing;
-    cursor.rowHeight = 0;
+function tryPlaceOnExistingSheets(part, candidates, sheets, thickness, spacing) {
+  const sheetIndices = sheets
+    .map((sheet, index) => [sheet, index])
+    .filter(([sheet]) => sheet.thickness === thickness)
+    .map(([, index]) => index);
+  let best = null;
+  for (const index of sheetIndices) {
+    const placement = candidateForSheet(part, candidates, sheets[index], spacing);
+    if (!placement) continue;
+    if (!best || compareScore(placement.score, best.score) < 0) best = placement;
   }
-  if (cursor.y + candidate.height > spec.height - spec.margin) return null;
+  if (!best) return null;
 
-  const placement = {
+  commitPlacement(sheets[best.sheetIndex], best.rect, spacing);
+  return placementPayload(part, best);
+}
+
+function tryPlaceOnSheet(part, candidates, sheet, spacing) {
+  const placement = candidateForSheet(part, candidates, sheet, spacing);
+  if (!placement) return null;
+
+  commitPlacement(sheet, placement.rect, spacing);
+  return placementPayload(part, placement);
+}
+
+function candidateForSheet(part, candidates, sheet, spacing) {
+  let best = null;
+  for (const freeRect of sheet.freeRects) {
+    for (const anchor of ['LB', 'RB', 'LT', 'RT']) {
+      for (const candidate of candidates) {
+        if (candidate.width > rectWidth(freeRect) + EPSILON || candidate.height > rectHeight(freeRect) + EPSILON) continue;
+        const rect = anchorRect(freeRect, candidate.width, candidate.height, anchor);
+        const updatedFreeRects = updateFreeRects(sheet.freeRects, rect, spacing);
+        const score = placementScore(rect, freeRect, updatedFreeRects, sheet.index);
+        const placement = { part, sheetIndex: sheet.index, rect, candidate, score };
+        if (!best || compareScore(score, best.score) < 0) best = placement;
+      }
+    }
+  }
+  return best;
+}
+
+function placementPayload(part, placement) {
+  const { rect, candidate } = placement;
+  return {
     partId: part.id,
-    sheetIndex: sheet.index,
-    x: cursor.x - candidate.minX,
-    y: cursor.y - candidate.minY,
+    sheetIndex: placement.sheetIndex,
+    x: rect.minX - candidate.minX,
+    y: rect.minY - candidate.minY,
     rotation: candidate.rotation,
     mirrored: false
   };
-  cursor.x += candidate.width + spacing;
-  cursor.rowHeight = Math.max(cursor.rowHeight, candidate.height);
-  return placement;
 }
 
-function findOpenSheet(sheets, thickness) {
-  return sheets.findIndex((sheet) => sheet.thickness === thickness);
-}
-
-function createSheet(sheets, cursors, spec) {
+function createSheet(sheets, spec) {
   const index = sheets.length;
-  sheets.push({ index, thickness: spec.thickness, width: spec.width, height: spec.height, margin: spec.margin });
-  cursors.set(index, { x: spec.margin, y: spec.margin, rowHeight: 0 });
-  return index;
+  const sheet = {
+    index,
+    thickness: spec.thickness,
+    width: spec.width,
+    height: spec.height,
+    margin: spec.margin,
+    freeRects: [{ minX: spec.margin, minY: spec.margin, maxX: spec.width - spec.margin, maxY: spec.height - spec.margin }]
+  };
+  sheets.push(sheet);
+  return sheet;
+}
+
+function commitPlacement(sheet, rect, spacing) {
+  sheet.freeRects = updateFreeRects(sheet.freeRects, rect, spacing);
+}
+
+function updateFreeRects(freeRects, rect, spacing) {
+  const blocker = inflateRect(rect, spacing);
+  const pieces = [];
+  for (const freeRect of freeRects) {
+    pieces.push(...splitFreeRect(freeRect, blocker));
+  }
+  return pruneFreeRects(pieces);
+}
+
+function splitFreeRect(freeRect, blocker) {
+  if (!rectsOverlap(freeRect, blocker)) return [freeRect];
+  return [
+    { minX: freeRect.minX, minY: freeRect.minY, maxX: blocker.minX, maxY: freeRect.maxY },
+    { minX: blocker.maxX, minY: freeRect.minY, maxX: freeRect.maxX, maxY: freeRect.maxY },
+    { minX: freeRect.minX, minY: freeRect.minY, maxX: freeRect.maxX, maxY: blocker.minY },
+    { minX: freeRect.minX, minY: blocker.maxY, maxX: freeRect.maxX, maxY: freeRect.maxY }
+  ].filter(validRect);
+}
+
+function pruneFreeRects(freeRects) {
+  return freeRects.filter((rect, index) => validRect(rect) && !freeRects.some((other, otherIndex) => (
+    index !== otherIndex && containsRect(other, rect)
+  )));
+}
+
+function anchorRect(freeRect, width, height, anchor) {
+  const x = anchor.includes('R') ? freeRect.maxX - width : freeRect.minX;
+  const y = anchor.includes('T') ? freeRect.maxY - height : freeRect.minY;
+  return { minX: x, minY: y, maxX: x + width, maxY: y + height };
+}
+
+function placementScore(rect, freeRect, updatedFreeRects, sheetIndex) {
+  const leftoverWidth = rectWidth(freeRect) - rectWidth(rect);
+  const leftoverHeight = rectHeight(freeRect) - rectHeight(rect);
+  return [
+    sheetIndex,
+    rectArea(freeRect) - rectArea(rect),
+    Math.min(leftoverWidth, leftoverHeight),
+    Math.max(leftoverWidth, leftoverHeight),
+    updatedFreeRects.length,
+    -largestFreeArea(updatedFreeRects),
+    rect.minY,
+    rect.minX
+  ];
+}
+
+function compareScore(left, right) {
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] < right[index]) return -1;
+    if (left[index] > right[index]) return 1;
+  }
+  return 0;
+}
+
+function inflateRect(rect, distance) {
+  return { minX: rect.minX - distance, minY: rect.minY - distance, maxX: rect.maxX + distance, maxY: rect.maxY + distance };
+}
+
+function rectsOverlap(left, right) {
+  return left.minX < right.maxX && left.maxX > right.minX && left.minY < right.maxY && left.maxY > right.minY;
+}
+
+function containsRect(outer, inner) {
+  return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY;
+}
+
+function validRect(rect) {
+  return rectWidth(rect) > EPSILON && rectHeight(rect) > EPSILON;
+}
+
+function rectWidth(rect) {
+  return rect.maxX - rect.minX;
+}
+
+function rectHeight(rect) {
+  return rect.maxY - rect.minY;
+}
+
+function rectArea(rect) {
+  return rectWidth(rect) * rectHeight(rect);
+}
+
+function largestFreeArea(freeRects) {
+  return freeRects.reduce((largest, rect) => Math.max(largest, rectArea(rect)), 0);
 }
 
 function usedArea(placements, sheetIndex, parts) {

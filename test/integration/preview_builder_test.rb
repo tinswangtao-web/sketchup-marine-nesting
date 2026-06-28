@@ -41,14 +41,24 @@ class PreviewBuilderTest < Minitest::Test
   end
 
   class FakeGroupEntities
-    attr_reader :faces
+    attr_reader :faces, :lines, :texts
 
     def initialize
       @faces = []
+      @lines = []
+      @texts = []
     end
 
     def add_face(*points)
       @faces << points
+    end
+
+    def add_line(start_point, end_point)
+      @lines << [start_point, end_point]
+    end
+
+    def add_text(text, point)
+      @texts << [text, point]
     end
   end
 
@@ -107,6 +117,38 @@ class PreviewBuilderTest < Minitest::Test
     assert_equal 'CNC 排版_20260625_080910_v2', second.fetch(:name)
   end
 
+  def test_builds_preview_from_javascript_nesting_result_without_source_bounds
+    model = FakeModel.new(operations: [], groups: [], source_snapshot: {})
+
+    preview = MarinePlywoodNesting::Sketchup::PreviewBuilder.new(model: model, clock: Time.utc(2026, 6, 25, 8, 9, 10)).build(
+      sheets: [
+        {
+          index: 0,
+          thickness: 18.0,
+          width: 1220.0,
+          height: 2440.0,
+          placements: [
+            {
+              part: {
+                id: 'P1',
+                outer: [[0, 0], [100, 0], [100, 50], [0, 50]],
+                through_cuts: [],
+                pockets: []
+              },
+              x: 2.0,
+              y: 2.0,
+              rotation: 0.0
+            }
+          ]
+        }
+      ]
+    )
+
+    assert_equal 0.0, preview.fetch(:origin_x)
+    assert_equal 'T18_S0', preview.fetch(:sheets).first.fetch(:name)
+    assert_includes preview.fetch(:sheets).first.fetch(:helpers), 'part:P1'
+  end
+
   def test_creates_locked_sketchup_group_when_model_has_active_entities
     entities = FakeEntities.new
     model = FakeSketchupModel.new(operations: [], active_entities: entities)
@@ -117,7 +159,25 @@ class PreviewBuilderTest < Minitest::Test
     assert_equal 1, entities.groups.length
     assert_equal 'CNC 排版_20260625_080910', entities.groups.first.name
     assert_equal true, entities.groups.first.locked
-    assert_equal 1, entities.groups.first.entities.faces.length
+    assert_equal 2, entities.groups.first.entities.faces.length
+  end
+
+  def test_draws_transformed_part_and_feature_geometry_in_sketchup_preview
+    entities = FakeEntities.new
+    model = FakeSketchupModel.new(operations: [], active_entities: entities)
+
+    MarinePlywoodNesting::Sketchup::PreviewBuilder.new(model: model, clock: Time.utc(2026, 6, 25, 8, 9, 10)).build(preview_job)
+
+    group_entities = entities.groups.first.entities
+    assert_equal 2, group_entities.faces.length
+    assert_equal [
+      [1222.0 / 25.4, 2.0 / 25.4, 0.2 / 25.4],
+      [1322.0 / 25.4, 2.0 / 25.4, 0.2 / 25.4],
+      [1322.0 / 25.4, 52.0 / 25.4, 0.2 / 25.4],
+      [1222.0 / 25.4, 52.0 / 25.4, 0.2 / 25.4]
+    ], group_entities.faces.fetch(1)
+    assert_equal 8, group_entities.lines.length
+    assert_equal ['P1', [1272.0 / 25.4, 27.0 / 25.4, 0.4 / 25.4]], group_entities.texts.first
   end
 
   private

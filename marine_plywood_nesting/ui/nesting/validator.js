@@ -1,6 +1,7 @@
 import { distanceBetween, transformPath, withinSheet } from './geometry.js';
 
 const REQUEST_FIELDS = ['schemaVersion', 'jobId', 'mode', 'seed', 'cancellationToken', 'sheets', 'spacing', 'parts'];
+const EPSILON = 1e-7;
 
 export function validateRequest(request) {
   rejectUnknown(request, REQUEST_FIELDS);
@@ -58,7 +59,7 @@ export function validateResult(request, result) {
   for (let i = 0; i < transformed.length; i += 1) {
     for (let j = i + 1; j < transformed.length; j += 1) {
       if (transformed[i].sheetIndex !== transformed[j].sheetIndex) continue;
-      if (distanceBetween(transformed[i].path, transformed[j].path) < request.spacing) {
+      if (distanceBetween(transformed[i].path, transformed[j].path) + EPSILON < request.spacing) {
         issues.push(issue('part_spacing', `${transformed[i].partId} and ${transformed[j].partId} are too close`));
       }
     }

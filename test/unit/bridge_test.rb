@@ -114,6 +114,33 @@ class BridgeTest < Minitest::Test
     assert_match(/\AMarineNesting\.analysisResult\(/, dialog.scripts.last)
   end
 
+  def test_forwards_ui_workflow_requests_and_pushes_preview_export_results
+    dialog = FakeDialog.new
+    requests = []
+    bridge = MarinePlywoodNesting::Nesting::Bridge.new(
+      dialog: dialog,
+      ui_path: ui_path,
+      on_start_nesting: ->(payload) { requests << ['nest', payload] },
+      on_build_preview: ->(payload) { requests << ['preview', payload] },
+      on_export: ->(payload) { requests << ['export', payload] }
+    )
+    bridge.show
+
+    dialog.trigger('start_nesting', JSON.generate('mode' => 'fast'))
+    dialog.trigger('build_preview', JSON.generate('jobId' => 'nest-fast-1'))
+    dialog.trigger('export_dxf', JSON.generate('path' => '/tmp/out.dxf'))
+    bridge.preview_built(name: 'CNC 排版_1')
+    bridge.export_result(written_files: 1, issues: [])
+
+    assert_equal [
+      ['nest', { 'mode' => 'fast' }],
+      ['preview', { 'jobId' => 'nest-fast-1' }],
+      ['export', { 'path' => '/tmp/out.dxf' }]
+    ], requests
+    assert_match(/\AMarineNesting\.previewBuilt\(/, dialog.scripts[-2])
+    assert_match(/\AMarineNesting\.exportResult\(/, dialog.scripts[-1])
+  end
+
   def test_dialog_builder_uses_ruby3_keyword_arguments
     source = File.read(File.expand_path('../../marine_plywood_nesting/ui/dialog.rb', __dir__))
 
