@@ -14,7 +14,8 @@ module MarinePlywoodNesting
       def collect(selection)
         ignored = 0
         items = leaf_collector.collect(selection).each_with_object([]) do |leaf, result|
-          probe = adapter.panel_probe(leaf.node)
+          source = leaf.respond_to?(:source) && leaf.source ? leaf.source : leaf.node
+          probe = adapter.panel_probe(source)
           unless probe&.board
             ignored += 1
             next
@@ -24,7 +25,7 @@ module MarinePlywoodNesting
             id: leaf.id,
             name: leaf.name,
             instance_path: leaf.instance_path,
-            source: leaf.node,
+            source: source,
             world_transform: leaf.world_transform,
             width: Float(probe.width),
             height: Float(probe.height),

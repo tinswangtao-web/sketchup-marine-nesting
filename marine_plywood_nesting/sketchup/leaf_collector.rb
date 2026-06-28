@@ -8,7 +8,7 @@ module MarinePlywoodNesting
                   0.0, 0.0, 1.0, 0.0,
                   0.0, 0.0, 0.0, 1.0].freeze
 
-      PartInstance = Struct.new(:id, :name, :instance_path, :world_transform, :node, keyword_init: true)
+      PartInstance = Struct.new(:id, :name, :instance_path, :world_transform, :node, :source, keyword_init: true)
 
       def initialize(adapter)
         @adapter = adapter
@@ -44,7 +44,8 @@ module MarinePlywoodNesting
             name: adapter.name(node),
             instance_path: path.join('/'),
             world_transform: world_transform.freeze,
-            node: payload_for(node)
+            node: payload_for(node),
+            source: node
           )
           return Traversal.new(parts: [part], has_leaf: true)
         end

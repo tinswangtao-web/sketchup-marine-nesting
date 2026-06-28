@@ -39,6 +39,10 @@ class FlattenCollectorTest < Minitest::Test
     def panel_probe(node)
       node.panel_probe
     end
+
+    def payload(node)
+      { 'id' => node.persistent_id.to_s, 'name' => node.name }
+    end
   end
 
   def test_collects_board_leaf_items_and_counts_ignored_non_boards
@@ -60,6 +64,16 @@ class FlattenCollectorTest < Minitest::Test
     result = MarinePlywoodNesting::Sketchup::FlattenCollector.new(Adapter.new).collect([])
 
     assert_equal [], result.items
+    assert_equal 0, result.ignored_count
+  end
+
+  def test_uses_original_leaf_entity_when_adapter_also_provides_analysis_payload
+    panel = node(4, 'Bottom panel', probe: Probe.new(board: true, width: 120, height: 60, thickness: 18, normal: [0, 0, 1]))
+
+    result = MarinePlywoodNesting::Sketchup::FlattenCollector.new(Adapter.new).collect([panel])
+
+    assert_equal 1, result.items.length
+    assert_same panel, result.items.first.source
     assert_equal 0, result.ignored_count
   end
 
