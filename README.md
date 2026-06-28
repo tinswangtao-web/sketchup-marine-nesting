@@ -1,56 +1,45 @@
-# Marine Plywood Nesting for SketchUp
+# 展开板件预览 for SketchUp
 
-SketchUp 2024 macOS extension for analyzing flat plywood parts, nesting them by thickness on configurable sheets, previewing the reviewed layout in SketchUp, and exporting one AutoCAD R12 ASCII DXF for CNC preparation.
+SketchUp 2024 macOS extension for selecting a furniture assembly, identifying flat board parts, and building a flattened SketchUp preview for review.
+
+This public `0.2.0` release only exposes `展开板件预览`. The earlier CNC nesting, layout dialog, and DXF export workflow remains in the codebase for future development, but its user-facing menu entry is hidden.
 
 ## Install
 
 1. Build the package with `ruby scripts/verify.rb`.
-2. In SketchUp 2024, open Extension Manager and install `dist/marine_plywood_nesting-0.1.0.rbz`.
+2. In SketchUp 2024, open Extension Manager and install `dist/marine_plywood_nesting-0.2.0.rbz`.
 3. Restart SketchUp if the menu item does not appear.
-4. Launch from `Extensions > 海洋板 CNC 排版`.
+4. Launch from `Extensions > 展开板件预览`.
 
 ## Model Requirements
 
 - Select the complete furniture assembly, not individual boards.
 - Leaf-level groups or component instances are treated as physical parts.
 - Parts must be flat, constant-thickness solids.
-- Multiple thicknesses are allowed and are nested on separate sheets.
-- First version blocks double-sided non-through machining, variable thickness, curved boards, sloped pocket bottoms, conical bottoms, and freeform pocket bottoms.
+- Multiple thickness presets are used to decide which leaf objects are boards.
+- Non-board objects are ignored and reported in the completion message.
 
 ## Workflow
 
 1. Select the top-level assembly.
-2. Run analysis and review the table of parts, thicknesses, features, and blocking issues.
-3. Adjust sheet size, edge margin, part spacing, thickness presets, tolerance, and cutter diameter as needed.
-4. Run quick nesting for fast feedback or fine nesting for a longer deterministic search.
-5. Build a locked preview group named `CNC 排版_YYYYMMDD_HHMMSS`.
-6. Review the preview in SketchUp.
-7. Export DXF. Export recomputes dogbones on a deep copy, revalidates spacing and sheet bounds, then writes through an atomic temporary file.
+2. Run `Extensions > 展开板件预览`.
+3. Review the locked preview group named `CNC 展开_YYYYMMDD_HHMMSS`.
+4. Check the board layout, labels, and ignored-object count in SketchUp.
 
-## Preview And Export Semantics
+## Preview Semantics
 
-- The source furniture, component definitions, persistent IDs, and instance transforms are not modified.
-- Re-nesting creates a new reviewed layout; cutter-only changes invalidate export readiness but keep the last preview visible.
-- Dogbones are export-only and are not shown in the SketchUp preview.
-- DXF output uses millimetres and AutoCAD R12 ASCII sections.
-- Text is encoded for ANSI_936/GBK where possible. If a name cannot round-trip, stable part IDs remain in annotations and a warning is reported.
+- The preview is created in a new locked group next to the selected assembly.
+- Each recognized board gets a stable label and is laid flat for top-view checking.
+- Hidden objects and non-board objects are ignored.
+- Current preview behavior may move recognized source board instances into the flattened result; test against a copy of important models.
 
-## DXF Layers
+## Hidden CNC Workflow
 
-- `T18_SHEET`: sheet boundary for 18 mm stock.
-- `T18_CUT`: part outside and through-cut geometry.
-- `T18_POCKET_D6`: 6 mm deep non-through machining.
-- `T18_ANNOTATION`: part IDs, names, depths, and sheet labels.
-
-Thickness and pocket depth values vary with the analyzed job.
+The repository still contains analysis, nesting, preview, export, and JavaScript placement code from the earlier prototype. Those paths are not exposed in the SketchUp menu in `0.2.0`.
 
 ## Errors And Recovery
 
-Blocking issues include empty selection, invalid solids, unmatched thickness, unsupported geometry, oversized parts, overlap, spacing failures, sheet-bound failures, unsafe dogbones, non-closed contours, and export validation failures.
-
-Issue rows include severity, stable part ID, component name, instance path, reason, and suggested action. Normal UI errors do not display Ruby backtraces; detailed diagnostics are written to SketchUp's Ruby Console.
-
-Cancellation during analysis, nesting, preview, or export should leave no half-built preview group or temporary DXF file.
+If no boards are recognized, the command reports `没有识别到板件。`. Normal UI errors do not display Ruby backtraces; detailed diagnostics are written to SketchUp's Ruby Console.
 
 ## Development
 

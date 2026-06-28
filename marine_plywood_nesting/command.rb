@@ -49,7 +49,6 @@ module MarinePlywoodNesting
 
       def register_menu
         extensions = @ui.menu('Extensions')
-        extensions.add_item(MENU_LABEL) { open_dialog(active_model) }
         extensions.add_item(FLATTEN_MENU_LABEL) { flatten_current_selection(active_model) }
       end
 
@@ -139,12 +138,14 @@ module MarinePlywoodNesting
         require_relative 'sketchup/flatten_collector'
         require_relative 'sketchup/flatten_builder'
         require_relative 'sketchup/solid_adapter'
+        config = Config.default
         adapter = Sketchup::SolidAdapter.new(model_guid: model_guid(model))
-        collected = Sketchup::FlattenCollector.new(adapter).collect(selection)
+        collected = Sketchup::FlattenCollector.new(adapter, config: config).collect(selection)
         result = Sketchup::FlattenBuilder.new(model: model).build(
           items: collected.items,
           ignored_count: collected.ignored_count,
-          spacing: Config.default.part_spacing
+          spacing: config.part_spacing,
+          obstacles: collected.obstacles
         )
         show_message("已展开 #{result.fetch(:flattened_count)} 块板件，忽略 #{result.fetch(:ignored_count)} 个非板件对象。")
       rescue Sketchup::FlattenBuilder::NoPanelsError

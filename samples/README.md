@@ -12,9 +12,9 @@ Build one furniture assembly group containing six physical leaf parts:
 - One 9 mm concave access cover, 300 x 220 mm, with a rectangular notch in the outer contour.
 - One 18 mm rail, 420 x 80 mm, with a stepped recess: 6 mm and 9 mm flat-bottom levels.
 
-Expected analysis: 6 leaf parts, thickness groups 9, 12, and 18 mm, one repeated component definition counted twice, no blocking issues, and no mutation of persistent_id paths or transforms after preview/export.
+Expected preview-only release behavior: recognized board leaves are flattened into a locked `CNC 展开_*` group, non-board leaves are ignored, and repeated component instances are counted as separate physical boards.
 
-Expected full flow: fast and fine nesting both produce valid placements, preview group is locked and does not contain dogbone geometry, export writes one R12 DXF, the even 24-segment circle exports as `CIRCLE`, and an odd 25-segment approximate circle fixture remains a closed polyline with an `odd_vertex_count` warning.
+Internal CNC workflow regression target for later releases: fast and fine nesting both produce valid placements, preview group is locked and does not contain dogbone geometry, export writes one R12 DXF, the even 24-segment circle exports as `CIRCLE`, and an odd 25-segment approximate circle fixture remains a closed polyline with an `odd_vertex_count` warning.
 
 ## `invalid_double_sided_pocket`
 
@@ -30,10 +30,9 @@ Expected result: analysis is blocked with `unsupported_sloped_bottom`, identifyi
 
 ## Manual Acceptance Flow
 
-1. Install `dist/marine_plywood_nesting-0.1.0.rbz` into a clean SketchUp 2024 macOS profile.
-2. Open a copy of `valid_mixed_cabinet`, select the top-level assembly, and launch `Extensions > 海洋板 CNC 排版`.
-3. Run analysis, fast nesting, preview, fine nesting, preview, cutter diameter change, and DXF export.
-4. Confirm no source geometry, persistent IDs, definition entity counts, or instance transforms changed.
-5. Run cancellation during analysis, quick nesting, fine nesting, preview generation, and export; confirm no temporary groups or files remain.
-6. Open the DXF in an independent viewer/parser and compare entity counts, layers, depths, closed contours, `CIRCLE` entities, preserved odd approximate-circle polylines, and coordinates with `test/fixtures/acceptance/expected.json`.
-7. Repeat analysis for invalid samples and confirm the blocking issue codes match the matrix.
+1. Install `dist/marine_plywood_nesting-0.2.0.rbz` into a clean SketchUp 2024 macOS profile.
+2. Open a copy of `valid_mixed_cabinet`, select the top-level assembly, and launch `Extensions > 展开板件预览`.
+3. Confirm SketchUp creates one locked `CNC 展开_*` group.
+4. Confirm recognized board leaves are laid flat with readable labels.
+5. Confirm hidden or non-board objects are ignored and the completion message reports both flattened and ignored counts.
+6. Repeat the command on invalid samples and confirm it either reports `没有识别到板件。` or ignores unsupported objects without opening the hidden CNC dialog.

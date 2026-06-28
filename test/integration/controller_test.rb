@@ -99,6 +99,7 @@ class ControllerTest < Minitest::Test
       def reset
         @menu_instance = Menu.new
         @dialogs = []
+        @last_message = nil
       end
 
       def menu(name)
@@ -112,6 +113,14 @@ class ControllerTest < Minitest::Test
         dialogs << dialog
         dialog
       end
+
+      def messagebox(message)
+        @last_message = message
+      end
+
+      def last_message
+        @last_message
+      end
     end
   end
 
@@ -124,8 +133,71 @@ class ControllerTest < Minitest::Test
   Bounds = Struct.new(:width, :height, :depth, keyword_init: true)
   Face = Struct.new(:normal)
   Entity = Struct.new(:persistent_id, :name, :bounds, :entities, keyword_init: true) do
+    attr_reader :assigned_transform
+
     def manifold?
       true
+    end
+
+    def transformation=(transform)
+      @assigned_transform = transform
+    end
+  end
+
+  class FlattenModel
+    attr_reader :selection, :active_entities, :operations
+
+    def initialize(selection)
+      @selection = selection
+      @active_entities = FlattenEntities.new
+      @operations = []
+    end
+
+    def start_operation(name, disable_ui)
+      operations << [:start, name, disable_ui]
+    end
+
+    def commit_operation
+      operations << [:commit]
+    end
+
+    def abort_operation
+      operations << [:abort]
+    end
+  end
+
+  class FlattenEntities
+    attr_reader :groups
+
+    def initialize
+      @groups = []
+    end
+
+    def add_group
+      group = FlattenGroup.new
+      groups << group
+      group
+    end
+  end
+
+  class FlattenGroup
+    attr_accessor :name, :locked
+    attr_reader :entities
+
+    def initialize
+      @entities = FlattenGroupEntities.new
+    end
+  end
+
+  class FlattenGroupEntities
+    attr_reader :texts
+
+    def initialize
+      @texts = []
+    end
+
+    def add_text(text, point)
+      texts << [text, point]
     end
   end
 
@@ -252,24 +324,7 @@ class ControllerTest < Minitest::Test
     assert_same command.controller_for(model), command.controller_for(model)
   end
 
-  def test_command_registers_menu_and_opens_local_html_dialog
-    model = Object.new
-    command = MarinePlywoodNesting::Command
-    command.reset_for_test
-    FakeUI.reset
-    FakeSketchupRuntime.active_model = model
-
-    command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
-    FakeUI.menu_instance.items.first.last.call
-
-    assert_equal '海洋板 CNC 排版', FakeUI.menu_instance.items.first.first
-    assert_equal 1, FakeUI.dialogs.length
-    assert_match(/海洋板 CNC 排版/, FakeUI.dialogs.first.options.fetch(:dialog_title))
-    assert_equal File.expand_path('../../marine_plywood_nesting/ui/index.html', __dir__), FakeUI.dialogs.first.file
-    assert_equal true, FakeUI.dialogs.first.shown
-  end
-
-  def test_command_registers_flatten_menu_item
+  def test_command_registers_only_flatten_menu_item
     model = Object.new
     command = MarinePlywoodNesting::Command
     command.reset_for_test
@@ -278,7 +333,9 @@ class ControllerTest < Minitest::Test
 
     command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
 
-    assert_includes FakeUI.menu_instance.items.map(&:first), '展开板件预览'
+    labels = FakeUI.menu_instance.items.map(&:first)
+    assert_equal ['展开板件预览'], labels
+    refute_includes labels, '海洋板 CNC 排版'
   end
 
   def test_command_flatten_empty_selection_shows_actionable_message
@@ -286,18 +343,33 @@ class ControllerTest < Minitest::Test
     command = MarinePlywoodNesting::Command
     command.reset_for_test
     FakeUI.reset
-    def FakeUI.messagebox(message)
-      @last_message = message
-    end
-    def FakeUI.last_message
-      @last_message
-    end
     FakeSketchupRuntime.active_model = model
 
     command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
     FakeUI.menu_instance.items.assoc('展开板件预览').last.call
 
     assert_match(/请选择完整家具后重试/, FakeUI.last_message)
+  end
+
+  def test_command_flatten_moves_matching_selection_and_reports_stats
+    selected = Entity.new(
+      persistent_id: 202,
+      name: '18mm preview board',
+      bounds: Bounds.new(width: 100.0 / 25.4, height: 50.0 / 25.4, depth: 18.0 / 25.4),
+      entities: [Face.new([0, 0, 1])]
+    )
+    model = FlattenModel.new([selected])
+    command = MarinePlywoodNesting::Command
+    command.reset_for_test
+    FakeUI.reset
+    FakeSketchupRuntime.active_model = model
+
+    command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
+    FakeUI.menu_instance.items.assoc('展开板件预览').last.call
+
+    assert_match(/已展开 1 块板件，忽略 0 个非板件对象/, FakeUI.last_message)
+    assert_equal({ x: 0.0, y: 0.0, z: 0.0, normal: [0, 0, 1] }, selected.assigned_transform)
+    assert_equal [[:start, 'Build CNC flatten preview', true], [:commit]], model.operations
   end
 
   def test_command_analyzes_current_selection_from_dialog_callback
@@ -314,7 +386,7 @@ class ControllerTest < Minitest::Test
     FakeSketchupRuntime.active_model = model
 
     command.install(ui: FakeUI, sketchup: FakeSketchupRuntime)
-    FakeUI.menu_instance.items.first.last.call
+    command.open_dialog(model)
     dialog = FakeUI.dialogs.first
     dialog.callbacks.fetch('dialog_ready').call(dialog, nil)
     dialog.callbacks.fetch('analyze_selection').call(dialog, JSON.generate('edgeMargin' => 2, 'partSpacing' => 6))

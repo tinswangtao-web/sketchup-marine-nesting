@@ -24,6 +24,16 @@ class FlattenLayoutTest < Minitest::Test
     assert_equal [], MarinePlywoodNesting::Flatten::Layout.new(spacing: 6.0).call([])
   end
 
+  def test_places_parts_around_reserved_obstacles
+    items = [{ id: 'P1', width: 100.0, height: 50.0 }]
+    obstacles = [{ min_x: 20.0, min_y: -10.0, max_x: 80.0, max_y: 60.0 }]
+
+    result = MarinePlywoodNesting::Flatten::Layout.new(spacing: 10.0, max_row_width: 220.0, obstacles: obstacles).call(items)
+
+    assert_equal [90.0, 0.0], result.first.values_at(:x, :y)
+    refute_overlap(result.first, { id: 'wheel', x: 20.0, y: -10.0, width: 60.0, height: 70.0 }, 10.0)
+  end
+
   private
 
   def refute_overlap(a, b, spacing)

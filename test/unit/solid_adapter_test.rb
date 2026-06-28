@@ -62,6 +62,40 @@ class SolidAdapterTest < Minitest::Test
     assert_points_in_delta [[20.0, 20.0], [30.0, 20.0], [30.0, 30.0], [20.0, 30.0]], loops[1].fetch('points')
   end
 
+  def test_payload_extracts_parallel_blind_pocket_bottoms
+    adapter = MarinePlywoodNesting::Sketchup::SolidAdapter.new(model_guid: 'model')
+    pocket_opening = loop_for([[30, 10, 18], [30, 25, 18], [45, 25, 18], [45, 10, 18]], outer: false)
+    top_face = Face.new(
+      normal: [0, 0, 1],
+      loops: [loop_for([[0, 0, 18], [100, 0, 18], [100, 50, 18], [0, 50, 18]], outer: true), pocket_opening],
+      area: 4775.0
+    )
+    bottom_face = Face.new(
+      normal: [0, 0, -1],
+      loops: [loop_for([[0, 0, 0], [0, 50, 0], [100, 50, 0], [100, 0, 0]], outer: true)],
+      area: 5000.0
+    )
+    pocket_bottom = Face.new(
+      normal: [0, 0, 1],
+      loops: [loop_for([[30, 10, 12], [45, 10, 12], [45, 25, 12], [30, 25, 12]], outer: true)],
+      area: 225.0
+    )
+    entity = Entity.new(
+      persistent_id: 12,
+      name: 'Grooved shelf',
+      bounds: Bounds.new(width: 100.0 / 25.4, height: 50.0 / 25.4, depth: 18.0 / 25.4),
+      entities: [top_face, bottom_face, pocket_bottom]
+    )
+
+    pockets = adapter.payload(entity).fetch('pockets')
+
+    assert_equal 1, pockets.length
+    assert_equal 6.0, pockets.first.fetch('depth')
+    assert_equal 'parallel_planar', pockets.first.fetch('bottom')
+    assert_equal 'a', pockets.first.fetch('side')
+    assert_points_in_delta [[30.0, 10.0], [45.0, 10.0], [45.0, 25.0], [30.0, 25.0]], pockets.first.fetch('points')
+  end
+
   def test_panel_probe_accepts_flat_solid_board
     adapter = MarinePlywoodNesting::Sketchup::SolidAdapter.new(model_guid: 'model')
     entity = Entity.new(
@@ -91,6 +125,25 @@ class SolidAdapterTest < Minitest::Test
     probe = adapter.panel_probe(entity)
 
     assert_equal false, probe.board
+  end
+
+  def test_bounds_xy_mm_applies_world_transform_to_local_bounds
+    adapter = MarinePlywoodNesting::Sketchup::SolidAdapter.new(model_guid: 'model')
+    entity = Entity.new(
+      persistent_id: 23,
+      name: 'Wheel',
+      bounds: Bounds.new(width: 18.0 / 25.4, height: 20.0 / 25.4, depth: 6.0 / 25.4)
+    )
+    transform = [
+      1.0, 0.0, 0.0, 24.0 / 25.4,
+      0.0, 1.0, 0.0, 12.0 / 25.4,
+      0.0, 0.0, 1.0, 0.0,
+      0.0, 0.0, 0.0, 1.0
+    ]
+
+    bounds = adapter.bounds_xy_mm(entity, transform)
+
+    assert_equal({ min_x: 24.0, min_y: 12.0, max_x: 42.0, max_y: 32.0 }, bounds)
   end
 
   private

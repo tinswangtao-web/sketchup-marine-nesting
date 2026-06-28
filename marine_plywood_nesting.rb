@@ -3,8 +3,8 @@ require 'extensions.rb'
 require_relative 'marine_plywood_nesting/version'
 
 module MarinePlywoodNesting
-  EXTENSION = SketchupExtension.new('海洋板 CNC 排版', 'marine_plywood_nesting/main')
-  EXTENSION.description = '展开、按厚度排版海洋板并导出 CNC DXF。'
+  EXTENSION = SketchupExtension.new('展开板件预览', 'marine_plywood_nesting/main')
+  EXTENSION.description = '识别并展开板件，生成 SketchUp 预览。'
   EXTENSION.version = VERSION
   EXTENSION.creator = 'Tins'
 

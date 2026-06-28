@@ -21,6 +21,7 @@ class PackageTest < Minitest::Test
     assert_includes loader, "require_relative 'marine_plywood_nesting/version'"
     refute_includes loader, "EXTENSION.version = '0.1.0'"
     assert_includes loader, 'EXTENSION.version = VERSION'
+    assert_equal '0.2.0', version
     assert_match(/\A\d+\.\d+\.\d+\z/, version)
   end
 
